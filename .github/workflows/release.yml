@@ -1,0 +1,56 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Version bestimmen
+        id: version
+        run: |
+          if [ ! -f src-tauri/tauri.conf.json ]; then echo "Noch keine Tauri-App auf main."; exit 0; fi
+          version=$(jq -r .version package.json)
+          if gh release view "v$version" >/dev/null 2>&1; then echo "v$version gibt es schon."; exit 0; fi
+          echo "value=$version" >> "$GITHUB_OUTPUT"
+      - uses: oven-sh/setup-bun@v2
+        if: steps.version.outputs.value
+        with:
+          bun-version: 1.5.0
+      - uses: Swatinem/rust-cache@v2
+        if: steps.version.outputs.value
+        with:
+          workspaces: src-tauri
+      - name: Bauen und signieren
+        if: steps.version.outputs.value
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+        run: |
+          rustup toolchain install stable --profile minimal && rustup default stable
+          bun install --frozen-lockfile
+          bun run tauri build --ci -- --locked
+      - name: Veröffentlichen
+        if: steps.version.outputs.value
+        run: |
+          bun scripts/release-assets.ts
+          gh release create "v${{ steps.version.outputs.value }}" release/BlockForge-AI-Setup.exe release/latest.json \
+            --target "$GITHUB_SHA" --title "BlockForge AI ${{ steps.version.outputs.value }}" --notes-file release/notes.md

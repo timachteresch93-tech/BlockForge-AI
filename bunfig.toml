@@ -1,0 +1,3 @@
+[test]
+# Ersetzt Tauri, bevor die Stores geladen werden
+preload = ["./tests/host-mock.ts"]
