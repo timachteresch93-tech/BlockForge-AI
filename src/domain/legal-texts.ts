@@ -13,22 +13,22 @@ BlockForge AI arbeitet lokal. Es gibt kein Benutzerkonto, keine Werbung, keine T
 - Projektdaten: Name, Quellcode, Konfigurationen, frühere Stände
 - Chat-Inhalte: deine Nachrichten, Antworten der KI, Namen und kleine Vorschauen von Anhängen
 - Einstellungen: Darstellung, KI-Auswahl, optionaler Autorenname, Anbieterdaten
-Diese Daten speichert die App als Datei auf deinem Gerät. Zusätzlich legt sie die KI, Bauwerkzeuge, Arbeitskopien und Testserver unter %LOCALAPPDATA%\\BlockForgeAI und fertige JARs in deinen Dokumenten ab. Zur Auswahl der passenden KI liest sie Grafikkarte, Arbeitsspeicher und freien Speicherplatz aus. Diese Angaben verlassen deinen PC nicht.
+Diese Daten speichert die App auf deinem Gerät in einer Datei im Ordner %LOCALAPPDATA%\\BlockForgeAI, zusammen mit einer Sicherheitskopie des letzten Stands. Im selben Ordner liegen die KI, Bauwerkzeuge, Arbeitskopien und Testserver. Fertige JARs legt sie in deinen Dokumenten ab. Zur Auswahl der passenden KI liest sie Grafikkarte, Arbeitsspeicher und freien Speicherplatz aus. Diese Angaben verlassen deinen PC nicht.
 
 ## 4. Zweck und Rechtsgrundlage
-Soweit der Anbieter dabei überhaupt personenbezogene Daten verarbeitet, geschieht das zur Bereitstellung der gewünschten Funktionen (Art. 6 Abs. 1 lit. b DSGVO). Das Speichern auf deinem Gerät ist für die von dir gewünschten Funktionen unbedingt erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG). Ein Cookie-Banner ist dafür nicht vorgesehen.
+Soweit der Anbieter dabei überhaupt personenbezogene Daten verarbeitet, geschieht das zur Bereitstellung der gewünschten Funktionen (Art. 6 Abs. 1 lit. b DSGVO). Das Speichern auf deinem Gerät ist für die von dir gewünschten Funktionen unbedingt erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG). Die Suche nach Updates dient dazu, Fehler und Sicherheitslücken schnell zu schließen (Art. 6 Abs. 1 lit. f DSGVO). Ein Cookie-Banner ist dafür nicht vorgesehen.
 
 ## 5. Lokale KI (Ollama)
 Die KI läuft auf deinem eigenen PC. Technisch nutzt BlockForge AI dafür das Programm Ollama. Deine Nachrichten, Projektdateien und Anhänge gehen nur an dieses Programm auf deinem Gerät. Die Cloud-Funktionen von Ollama schaltet die eingebaute KI ab. Startest du die Einrichtung, lädt die App Ollama von GitHub und das gewählte Modell von den Servern von Ollama. Diese Anbieter sehen dabei technisch bedingt deine IP-Adresse. Wählst du unter „Für Fortgeschrittene“ ein eigenes Ollama, gelten dessen Einstellungen.
 
 ## 6. Spracheingabe
-Die Spracheingabe ist standardmäßig ausgeschaltet. Je nach Browser wird die Aufnahme zur Erkennung an den Browser-Anbieter übertragen, etwa Google oder Microsoft, möglicherweise auch in Länder außerhalb der EU. Sie startet erst nach deiner Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Du kannst sie jederzeit unter Einstellungen > Datenschutz für die Zukunft widerrufen.
+Die Spracheingabe ist standardmäßig ausgeschaltet. Zur Erkennung kann die Aufnahme an den Anbieter der eingebauten Browser-Technik übertragen werden, etwa Microsoft oder Google, möglicherweise auch in Länder außerhalb der EU. Sie startet erst nach deiner Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Du kannst sie jederzeit unter Einstellungen > Datenschutz für die Zukunft widerrufen.
 
 ## 7. Empfänger
-Der Entwickler gibt keine Daten weiter, weil er keine erhält. Beim Bauen lädt die Windows-App nach deiner Zustimmung Java (Adoptium über GitHub) und Gradle. Gradle lädt danach Bibliotheken, je nach Projekt etwa von Maven Central, PaperMC, SpigotMC, Fabric, Forge, NeoForge und Mojang. Diese Anbieter sehen dabei technisch bedingt deine IP-Adresse und können außerhalb der EU sitzen. Dein Quellcode wird nicht mitgesendet, solange das Build-Skript nichts anderes vorgibt. Startest du den Testserver, lädt die App je nach Projekt Dateien von PaperMC, PurpurMC, Fabric, Modrinth, Forge, NeoForge oder Mojang. Der laufende Minecraft-Server ist fremde Software: Er kann beim Prüfen von Konten Mojang kontaktieren und je nach Software Nutzungsstatistiken (zum Beispiel bStats) senden. Dafür gelten die Regeln dieser Anbieter. Die Windows-App nutzt Microsoft Edge WebView2. Dafür gelten die Datenschutzhinweise von Microsoft. Öffnest du einen externen Link, gelten die Regeln der jeweiligen Website.
+Der Entwickler gibt keine Daten weiter, weil er keine erhält. Beim Start und danach alle vier Stunden fragt die App bei GitHub nach, ob es eine neue Version gibt. Heruntergeladen wird ein Update erst, wenn du es bestätigst. GitHub sieht dabei technisch bedingt deine IP-Adresse. Beim Bauen lädt die Windows-App nach deiner Zustimmung Java (Adoptium über GitHub) und Gradle. Gradle lädt danach Bibliotheken, je nach Projekt etwa von Maven Central, PaperMC, SpigotMC, Fabric, Forge, NeoForge und Mojang. Diese Anbieter sehen dabei technisch bedingt deine IP-Adresse und können außerhalb der EU sitzen. Dein Quellcode wird nicht mitgesendet, solange das Build-Skript nichts anderes vorgibt. Startest du den Testserver, lädt die App je nach Projekt Dateien von PaperMC, PurpurMC, Fabric, Modrinth, Forge, NeoForge oder Mojang. Der laufende Minecraft-Server ist fremde Software: Er kann beim Prüfen von Konten Mojang kontaktieren und je nach Software Nutzungsstatistiken (zum Beispiel bStats) senden. Dafür gelten die Regeln dieser Anbieter. Ihre Oberfläche zeigt die App mit Microsoft Edge WebView2 an, das zu Windows gehört. Dafür gelten die Datenschutzhinweise von Microsoft. Öffnest du einen externen Link, gelten die Regeln der jeweiligen Website.
 
 ## 8. Speicherdauer
-Daten bleiben gespeichert, bis du sie löschst. Unter Einstellungen > Datenschutz kannst du Chats, einzelne Projekte oder alles löschen. Die KI entfernst du unter Einstellungen > Lokale KI. „Alles löschen“ entfernt auch die Testserver. Fertige JARs in deinen Dokumenten und die Bauwerkzeuge löschst du selbst.
+Daten bleiben gespeichert, bis du sie löschst. Unter Einstellungen > Datenschutz kannst du alle Chats oder alles löschen, einzelne Projekte löschst du auf der Startseite. Die KI entfernst du unter Einstellungen > KI. „Alles löschen“ entfernt auch die Testserver. Fertige JARs in deinen Dokumenten und die Bauwerkzeuge löschst du selbst.
 
 ## 9. Deine Rechte
 Du hast nach der DSGVO Rechte auf Auskunft (Art. 15), Berichtigung (Art. 16), Löschung (Art. 17), Einschränkung (Art. 18), Datenübertragbarkeit (Art. 20) und Widerspruch (Art. 21). Lokale Daten kannst du selbst exportieren und löschen. Du kannst dich außerdem bei einer Datenschutz-Aufsichtsbehörde beschweren (Art. 77).
@@ -37,7 +37,7 @@ Du hast nach der DSGVO Rechte auf Auskunft (Art. 15), Berichtigung (Art. 16), L�
 Es finden keine automatisierten Entscheidungen mit rechtlicher Wirkung und kein Profiling statt (Art. 22 DSGVO).
 
 ## 11. Verkauf und Website
-Diese Fassung beschreibt nur die lokale Vorschauversion. Für Website, Hosting, Zahlungsanbieter, Lizenzprüfung, Updates und Support muss sie vor dem Verkauf ergänzt werden.`,
+Diese Fassung beschreibt nur die lokale Vorschauversion. Für Website, Hosting, Zahlungsanbieter, Lizenzprüfung und Support muss sie vor dem Verkauf ergänzt werden.`,
   },
 
   nutzung: {
@@ -159,19 +159,20 @@ KEIN OFFIZIELLES MINECRAFT-PRODUKT. NICHT VON MOJANG ODER MICROSOFT GENEHMIGT OD
 Minecraft ist eine Marke der Microsoft-Unternehmensgruppe. Paper, Spigot, Fabric, Forge, NeoForge und weitere Namen gehören ihren jeweiligen Inhabern. Sie werden nur genannt, um die Kompatibilität zu beschreiben.
 
 ## Keine Spieldateien
-BlockForge AI enthält keine Spieldateien, Logos oder Texturen von Minecraft. Den Testserver lädst du nach deiner Zustimmung direkt von den jeweiligen Anbietern.`,
+BlockForge AI enthält keine Spieldateien und keine Texturen von Minecraft. Logos von Mojang, Paper, Spigot, Sponge und GitHub zeigt die App nur, damit du die jeweilige Software schneller erkennst. Den Testserver lädst du nach deiner Zustimmung direkt von den jeweiligen Anbietern.`,
   },
 
   lizenzen: {
     title: "Open-Source-Lizenzen",
-    body: `## In diesem Prototyp enthalten
+    body: `## In der App enthalten
 - Tauri, MIT-Lizenz oder Apache-Lizenz 2.0
-- React, Radix UI, shadcn/ui, TanStack, Zustand, Tailwind CSS, CodeMirror, Motion, Sonner, cmdk, Vaul, theSVG und fflate, MIT-Lizenz
+- React, Radix UI, shadcn/ui, TanStack, Zustand, Tailwind CSS, CodeMirror, Motion, NumberFlow, AutoAnimate, Sonner, cmdk, react-markdown, react-resizable-panels, date-fns, Zod, theSVG und fflate, MIT-Lizenz
+- class-variance-authority, Apache-Lizenz 2.0
+- Rust-Bibliotheken wie Tokio, reqwest, rustls und Serde, MIT-Lizenz, Apache-Lizenz 2.0 oder ISC-Lizenz
 - Lucide, ISC-Lizenz
 - Geist, SIL Open Font License 1.1, Copyright The Geist Project Authors
 - JetBrains Mono, SIL Open Font License 1.1, Copyright The JetBrains Mono Project Authors
-
-- Microsoft WebView2 SDK (nur Windows-App), Copyright (C) Microsoft Corporation, BSD-artige Lizenz. Der Lizenztext liegt der App als WebView2-Lizenz.txt bei.
+- Microsoft WebView2 SDK, Copyright (C) Microsoft Corporation, BSD-artige Lizenz. Der Lizenztext liegt der App als WebView2-Lizenz.txt bei.
 
 ## Separat geladen, nicht enthalten
 - Eclipse Temurin (Java), GPL 2 mit Classpath Exception
@@ -211,6 +212,6 @@ Der volle Text der SIL Open Font License 1.1 steht unter openfontlicense.org und
 - Lizenzen aller Modelle und Bibliotheken beilegen
 - Sicherheitsupdates planen (§ 327f BGB)
 - Pflichten aus Cyber Resilience Act, KI-Verordnung und neuem Produkthaftungsrecht prüfen
-- Installer signieren und Updates absichern`,
+- Installer mit einem Windows-Zertifikat signieren, damit Windows nicht warnt. Updates sind schon signiert`,
   },
 };

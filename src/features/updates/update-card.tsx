@@ -13,12 +13,12 @@ import {
 import { Progress } from "@/components/ui/progress";
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { useIsRunning } from "@/stores/run";
-import { useInstallUpdate, useUpdateCheck } from "./updater";
+import { installUpdate, useInstall, useUpdateCheck } from "./updater";
 
 /** Hinweis in der Seitenleiste, sobald eine neue Version bereitsteht. */
 export function UpdateCard() {
   const { data: update } = useUpdateCheck();
-  const { mutate: install, isPending: installing, isError, progress } = useInstallUpdate();
+  const { running: installing, progress, error } = useInstall();
   const running = useIsRunning();
   const [open, setOpen] = useState(false);
   if (!update) return null;
@@ -46,9 +46,9 @@ export function UpdateCard() {
           <div className="max-h-72 overflow-y-auto text-sm leading-relaxed [&_li]:ml-4 [&_li]:list-disc [&_li]:py-0.5">
             <Markdown>{update.body}</Markdown>
           </div>
-          {isError && (
+          {error && (
             <p className="text-destructive text-sm">
-              Das Update konnte nicht installiert werden. Bitte versuche es erneut.
+              Das Update konnte nicht installiert werden: {error}
             </p>
           )}
           {running && !installing && (
@@ -59,7 +59,7 @@ export function UpdateCard() {
             <Button variant="outline" disabled={installing} onClick={() => setOpen(false)}>
               Später
             </Button>
-            <Button disabled={installing || running} onClick={() => install(update)}>
+            <Button disabled={installing || running} onClick={() => void installUpdate(update)}>
               {installing ? `Wird geladen, ${progress} %` : "Jetzt aktualisieren"}
             </Button>
           </DialogFooter>

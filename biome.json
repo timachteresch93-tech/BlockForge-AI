@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!**/src/routeTree.gen.ts", "!**/legacy", "!**/src-tauri", "!**/*.css"]
+    "includes": ["**", "!**/src/routeTree.gen.ts", "!**/src-tauri", "!**/*.css"]
   },
   "formatter": {
     "indentStyle": "space",
