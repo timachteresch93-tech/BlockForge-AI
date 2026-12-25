@@ -48,6 +48,7 @@
     }
   },
   "bundle": {
+    "resources": { "licenses/WebView2-Lizenz.txt": "WebView2-Lizenz.txt" },
     "active": true,
     "targets": ["nsis"],
     "publisher": "TimGHG64",
