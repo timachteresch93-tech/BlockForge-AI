@@ -1,0 +1,16 @@
+# Build-Ergebnisse (src/desktop/build-exe.ps1 erzeugt beide)
+/BlockForge AI.exe
+/blockforge_ai.html
+
+# Geheimnisse
+.env
+.env.*
+
+# Editor und System
+.vs/
+.vscode/
+.idea/
+*.log
+*.tmp
+Thumbs.db
+desktop.ini
