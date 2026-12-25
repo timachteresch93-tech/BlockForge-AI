@@ -15,6 +15,7 @@ import { PageError } from "./page-error";
 import { TitleBar } from "./title-bar";
 import { useAppHotkeys } from "./use-app-hotkeys";
 import { useAppearance } from "./use-appearance";
+import { useDropGuard } from "./use-drop-guard";
 
 export function AppShell() {
   const [searching, setSearching] = useState(false);
@@ -22,6 +23,7 @@ export function AppShell() {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const unreadable = usePersistence((s) => s.state === "load-error");
   useAppearance();
+  useDropGuard();
   useAppHotkeys(() => setSearching((open) => !open));
 
   return (

@@ -7,7 +7,7 @@ export function SvgIcon({ svg, className }: { svg: string; className?: string })
     <span
       aria-hidden
       className={cn(
-        "inline-flex size-4 shrink-0 items-center justify-center [&_svg]:size-full",
+        "inline-flex size-4 shrink-0 items-center justify-center fill-current [&_svg]:size-full",
         className,
       )}
       // biome-ignore lint/security/noDangerouslySetInnerHtml: feste SVGs aus dem thesvg-Paket, keine Nutzereingaben
