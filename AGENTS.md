@@ -24,3 +24,30 @@ Stack: Tauri 2 + Rust, React 19, TypeScript, Vite, Tailwind 4, shadcn/ui (Radix)
 - YAGNI: nichts auf Vorrat bauen, keine Abstraktion mit nur einem Nutzer.
 - Code von Nutzern, KI und ZIP-Dateien ist nicht vertrauenswürdig: Pfade prüfen, Build-Skripte nur nach Zustimmung ausführen, Testserver nur an 127.0.0.1 binden.
 - Fehler erst nachstellen, dann beheben, dann die Behebung bestätigen.
+
+## Git und Releases
+
+Der Entwickler kennt sich mit Git kaum aus. **Der Agent erledigt Git vollständig selbst** (committen, pushen, PR, Release) und berichtet in einfachen Worten. Niemals Git-Befehle an den Nutzer weiterreichen.
+
+1. Entwickelt wird nur auf `development`. Nie direkt auf `main` committen oder pushen.
+2. Fertige Arbeit: prüfen (siehe unten), in `CHANGELOG.md` unter „Unveröffentlicht“ in einfacher Sprache eintragen, committen, `git push origin development`.
+3. Release, wenn der Nutzer eine neue Version haben will: `bun run release` (Fehlerbehebungen), `bun run release minor` (neue Funktionen).
+4. Danach läuft alles auf GitHub: PR `development` → `main`, Prüfungen, automatischer Merge, Windows-Build, Signatur, GitHub Release. Installierte Apps finden das Update über `latest.json` und bieten es an.
+5. Schlägt der Release-PR fehl: Ursache auf `development` beheben und pushen, der offene PR prüft und mergt sich dann selbst. Kein zweites `bun run release`.
+
+Die Version steht nur in `package.json`. Der Schlüssel für Update-Signaturen liegt im Repository-Secret `TAURI_SIGNING_PRIVATE_KEY` und lokal unter `%USERPROFILE%\.blockforge-signing`. Er darf nie ins Repository und nie verloren gehen: ohne ihn können installierte Apps nicht mehr aktualisiert werden.
+
+Der alte Stand (C#/WebView2) liegt im Branch `legacy/csharp` und im Tag `legacy-v1`.
+
+## Befehle
+
+| Befehl | Zweck |
+| --- | --- |
+| `bun install` | Abhängigkeiten |
+| `bun run app` | App im Entwicklungsmodus |
+| `bun run dev` | Nur Oberfläche im Browser (ohne Rust-Funktionen) |
+| `bun run check` / `bun run fix` | Biome |
+| `bun run test` | Tests |
+| `bun run build` | Typprüfung und Oberfläche bauen |
+| `cargo test`, `cargo clippy --all-targets -- -D warnings`, `cargo fmt --check` | Rust, in `src-tauri` |
+| `bun run tauri build` | Installer lokal bauen |

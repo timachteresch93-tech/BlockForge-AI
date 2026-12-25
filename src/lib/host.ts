@@ -17,14 +17,7 @@ export type BuildRequest = { id: string; files: Record<string, string>; dist: bo
 export type BuildResult = { file: string; name: string; size: number };
 
 export type ServerKind =
-  | "paper"
-  | "folia"
-  | "purpur"
-  | "velocity"
-  | "vanilla"
-  | "fabric"
-  | "forge"
-  | "neoforge";
+  "paper" | "folia" | "purpur" | "velocity" | "vanilla" | "fabric" | "forge" | "neoforge";
 export type ServerRequest = {
   id: string;
   name: string;

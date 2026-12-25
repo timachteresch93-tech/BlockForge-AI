@@ -21,3 +21,4 @@ src-tauri/gen/schemas/
 *.tmp
 Thumbs.db
 desktop.ini
+release/
