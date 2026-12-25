@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { zipSync } from "fflate";
-import { buildMessages, CTX, parseFiles, streamState } from "@/domain/ai-protocol";
+import { buildMessages, CTX, isLooping, parseFiles, streamState } from "@/domain/ai-protocol";
 import { autoFix, checkProject, isError } from "@/domain/check";
 import { diffFiles, diffLines } from "@/domain/diff";
 import { findWishes, parseIdea } from "@/domain/home-intent";
@@ -39,6 +39,15 @@ describe("cleanPath", () => {
     "x".repeat(201),
   ])("lehnt %p ab", (p) => expect(cleanPath(p)).toBeNull());
   test("vereinheitlicht Trennzeichen", () => expect(cleanPath("./a\\b.txt")).toBe("a/b.txt"));
+});
+
+test("Endlose Wiederholung der KI erkennen, normalen Code nicht", () => {
+  const sentence = "Ich habe den Fehler gefunden und behebe ihn jetzt in der Datei.\n";
+  expect(isLooping(`Anfang\n${sentence.repeat(20)}Ich habe`)).toBe(true);
+  expect(isLooping("a".repeat(900))).toBe(true);
+  expect(isLooping(sentence.repeat(3))).toBe(false);
+  const code = Array.from({ length: 200 }, (_, i) => `    items.add(new Item(${i}));\n`).join("");
+  expect(isLooping(code)).toBe(false);
 });
 
 test("Binärinhalte überstehen Hin- und Rückweg", () => {

@@ -99,6 +99,21 @@ export function parseFiles(answer: string): ParsedAnswer {
   };
 }
 
+/**
+ * Kleine Modelle bleiben manchmal hängen und schreiben denselben Abschnitt immer wieder.
+ * Erkennt mindestens fünf gleiche Abschnitte am Ende, zusammen mindestens 800 Zeichen.
+ */
+export function isLooping(answer: string): boolean {
+  for (let period = 1; period <= 600; period++) {
+    const start = answer.length - Math.max(800, period * 5);
+    if (start < 0) return false;
+    let index = answer.length - 1;
+    while (index >= start + period && answer[index] === answer[index - period]) index--;
+    if (index < start + period) return true;
+  }
+  return false;
+}
+
 export type StreamState = { text: string; writing: { path: string; line: number } | null };
 
 /** Zwischenstand während die KI schreibt: bisheriger Text und die Datei in Arbeit. */

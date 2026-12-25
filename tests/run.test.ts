@@ -260,6 +260,38 @@ test("Korrekturschleife versucht es weiter, wenn die KI nichts ändert", async (
   expect(requests).toHaveLength(3);
   expect(builds).toBe(2);
   expect(getProject(id)?.chat.at(-1)?.text).toContain("konnte die Fehler nicht beheben");
+  expect(view().steps).toMatchObject({ build: "error", fix: "error" });
+});
+
+test("KI, die sich endlos wiederholt, wird angehalten und zählt als Versuch", async () => {
+  const { id } = project();
+  setSetting("maxFix", 2);
+  setSetting("selfReview", false);
+  let requests = 0;
+  let stop: (error: unknown) => void = () => {};
+  fake.chat = (_request, onDelta) => {
+    if (requests++) {
+      onDelta(FIX("a.txt", "neu"));
+      return Promise.resolve();
+    }
+    return new Promise((_, fail) => {
+      stop = fail;
+      for (let i = 0; i < 40; i++) onDelta("Ich korrigiere jetzt den Import in der Klasse. ");
+    });
+  };
+  fake.cancelAiRequest = async () => stop({ cancelled: true, message: "abgebrochen" });
+  let builds = 0;
+  fake.build = async () => {
+    if (builds++) return { file: "x", name: "x.jar", size: 1 };
+    emitBuildLog("e: Fehler", "err");
+    throw { cancelled: false, message: "kaputt" };
+  };
+  await buildCurrentProject();
+  expect(requests).toBe(2);
+  expect(view().steps.build).toBe("done");
+  const chat = JSON.stringify(getProject(id)?.chat);
+  expect(chat).toContain("ständig wiederholt");
+  expect(chat).not.toContain("Ich korrigiere jetzt");
 });
 
 test("Zu lange Nachricht wird nicht gesendet und bleibt stehen", async () => {

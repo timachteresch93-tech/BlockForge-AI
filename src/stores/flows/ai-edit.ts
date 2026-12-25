@@ -1,6 +1,7 @@
 import {
   answerText,
   buildMessages,
+  isLooping,
   parseFiles,
   REVIEW_PROMPT,
   streamState,
@@ -22,6 +23,8 @@ import type { Run } from "../run";
 import { getSettings } from "../settings";
 
 const STREAM_INTERVAL = 150;
+/** Von einer langen Antwort ist beim Schreiben nur das Ende zu sehen, sonst stockt die Oberfläche. */
+const LIVE_LENGTH = 4000;
 let slowHintShown = false;
 
 /** Weist einmal darauf hin, wenn die KI dauerhaft unter 7 Tokens pro Sekunde schreibt. */
@@ -98,24 +101,39 @@ export async function runAiEdit(
     });
     run.view({ live: { text: label, src } });
     const checkSpeed = createSpeedCheck();
+    const stuck = new AbortController();
     let partial = "";
     let nextUpdate = 0;
     const onText = (answer: string) => {
       partial = answer;
       checkSpeed();
+      if (isLooping(answer)) stuck.abort();
       const startedAt = Date.now();
       if (startedAt < nextUpdate) return;
       const { text, writing } = streamState(answer);
       const progress = writing ? `\n\nSchreibe \`${writing.path}\`, Zeile ${writing.line}` : "";
-      run.view({ live: { text: (text || label) + progress, src } });
+      run.view({ live: { text: (text.slice(-LIVE_LENGTH) || label) + progress, src } });
       // Sehr lange Antworten seltener auswerten, damit die Oberfläche bedienbar bleibt
       nextUpdate = Date.now() + Math.max(STREAM_INTERVAL, 10 * (Date.now() - startedAt));
     };
 
     let answer: string;
     try {
-      answer = await streamChat({ messages, signal: run.signal, onText });
+      answer = await streamChat({
+        messages,
+        signal: AbortSignal.any([run.signal, stuck.signal]),
+        onText,
+      });
     } catch (error) {
+      if (stuck.signal.aborted && !run.signal.aborted) {
+        // Der Text selbst bleibt weg: Im Verlauf würde er die KI gleich wieder hängen lassen
+        addMessage(run.projectId, {
+          role: "ai",
+          text: "Die KI hat sich ständig wiederholt und wurde angehalten. Diese Antwort wurde nicht übernommen.",
+          src,
+        });
+        return false;
+      }
       const text = parseFiles(partial).text || "Abgebrochen, bevor eine Antwort fertig war.";
       addMessage(run.projectId, { role: "ai", text, src });
       throw error;

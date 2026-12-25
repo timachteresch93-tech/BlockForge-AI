@@ -89,7 +89,7 @@ pub fn bstats(velocity: bool, id: &str) -> (&'static str, String) {
 
 // Die Muster sind fest und durch Tests abgedeckt; ein Fehler darin schaltet nur die Erkennung ab.
 static ANSI: LazyLock<Option<Regex>> =
-    LazyLock::new(|| Regex::new("\x1B\\[[0-9;?]*[A-Za-z]|\r").ok());
+    LazyLock::new(|| Regex::new("\x1B\\[[0-9;?]*[A-Za-z]|[\x00-\x08\x0B-\x1F\x7F]").ok());
 static ERROR: LazyLock<Option<Regex>> =
     LazyLock::new(|| Regex::new(r"\b(ERROR|FATAL|SEVERE)\b|^\s+at |^Caused by|Exception").ok());
 static WARN: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"\bWARN(ING)?\b").ok());
@@ -182,6 +182,7 @@ mod tests {
             "[12:00:00 INFO]: Done (3.2s)! For help, type \"help\""
         ));
         assert!(!is_ready("Donezo ("));
-        assert_eq!(clean_line("\x1b[32mgrün\x1b[0m\r"), "grün");
+        assert_eq!(clean_line("\x1b[32mgrün\x1b[0m\u{7}\r"), "grün");
+        assert_eq!(clean_line("\tat Main"), "\tat Main");
     }
 }

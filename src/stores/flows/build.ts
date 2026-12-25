@@ -247,6 +247,7 @@ async function fixWithAi(run: Run, log: string, done: number): Promise<number | 
     ]);
     if (changed) return attempt;
   }
+  run.steps({ fix: "error" });
   addMessage(run.projectId, {
     role: "ai",
     text: "Die KI konnte die Fehler nicht beheben, das Projekt lässt sich noch nicht bauen. Beschreibe das Problem genauer, nimm eine stärkere KI oder stelle im Verlauf einen früheren Stand wieder her.",

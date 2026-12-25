@@ -1,6 +1,6 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ArrowDown, Copy } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { formatClock } from "@/domain/format";
 import { copyText } from "@/lib/copy-text";
@@ -40,20 +40,32 @@ export function LogView({
     overscan: 12,
     // Alte Zeilen fallen vorne weg, die Ansicht soll dabei nicht springen
     anchorTo: "end",
-    followOnAppend: true,
-    scrollEndThreshold: END_THRESHOLD,
   });
 
-  useEffect(() => list.scrollToEnd(), [list]);
-
-  // Umgebrochene Zeilen werden erst nach dem Messen höher, das Ende rückt dann noch einmal nach unten
-  const height = list.getTotalSize();
-  const follow = useRef(atEnd);
-  follow.current = atEnd;
-  useLayoutEffect(() => {
+  const follow = useRef(true);
+  const lastTop = useRef(0);
+  const toEnd = () => {
     const element = scroller.current;
-    if (element && height && follow.current) element.scrollTop = element.scrollHeight;
-  }, [height]);
+    if (!element) return;
+    follow.current = true;
+    element.scrollTop = element.scrollHeight;
+    lastTop.current = element.scrollTop;
+  };
+  // Nach jedem Zeichnen: Umgebrochene Zeilen werden erst nach dem Messen höher
+  useLayoutEffect(() => {
+    if (follow.current) toEnd();
+  });
+  const onScroll = () => {
+    const element = scroller.current;
+    if (!element) return;
+    const { scrollTop, scrollHeight, clientHeight } = element;
+    const gap = scrollHeight - scrollTop - clientHeight;
+    // Wächst die Ausgabe, ist man kurz nicht am Ende. Nur Hochscrollen beendet das Folgen.
+    if (gap >= 1 && scrollTop < lastTop.current) follow.current = false;
+    else if (gap < END_THRESHOLD) follow.current = true;
+    lastTop.current = scrollTop;
+    setAtEnd(follow.current);
+  };
 
   const copy = () => void copyText(lines.map((line) => line.text).join("\n"), "Meldungen kopiert");
 
@@ -68,10 +80,10 @@ export function LogView({
         tabIndex={0}
         data-selectable
         className="h-full overflow-y-auto overflow-x-hidden px-5 py-3 font-mono text-muted-foreground text-xs leading-5 outline-none [overflow-anchor:none] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-        onScroll={() => setAtEnd(list.isAtEnd(END_THRESHOLD))}
+        onScroll={onScroll}
       >
         {lines.length === 0 && <p className="font-sans text-sm">{empty}</p>}
-        <div className="relative" style={{ height }}>
+        <div className="relative" style={{ height: list.getTotalSize() }}>
           {list.getVirtualItems().map(({ index, key, start }) => {
             const line = lines[index];
             if (!line) return null;
@@ -118,7 +130,7 @@ export function LogView({
           size="sm"
           variant="outline"
           className="absolute right-4 bottom-3 shadow-md dark:bg-popover"
-          onClick={() => list.scrollToEnd()}
+          onClick={toEnd}
         >
           <ArrowDown />
           Zum Ende
