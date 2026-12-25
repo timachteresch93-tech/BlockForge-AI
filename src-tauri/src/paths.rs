@@ -18,11 +18,19 @@ pub struct Paths {
     pub output: PathBuf,
 }
 
+/// Eigener Datenordner für Testläufe, nur in Entwickler-Builds.
+pub fn test_root() -> Option<PathBuf> {
+    if !cfg!(debug_assertions) {
+        return None;
+    }
+    std::env::var_os("BLOCKFORGE_DATA_DIR")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+}
+
 impl Paths {
     pub fn from_system() -> Self {
-        #[cfg(debug_assertions)]
-        if let Some(root) = std::env::var_os("BLOCKFORGE_DATA_DIR").filter(|v| !v.is_empty()) {
-            let root = PathBuf::from(root);
+        if let Some(root) = test_root() {
             let output = root.join("output");
             return Self { root, output };
         }

@@ -23,10 +23,14 @@ mod toolchain;
 use tauri::{Manager, RunEvent, WindowEvent};
 
 pub fn run() {
-    tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|handle, _, _| {
+    let mut builder = tauri::Builder::default();
+    // Testläufe mit eigenem Datenordner dürfen neben der normalen App laufen.
+    if paths::test_root().is_none() {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|handle, _, _| {
             app::show_window(handle);
-        }))
+        }));
+    }
+    builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_process::init())
