@@ -1,9 +1,79 @@
+//! Windows-Seite von BlockForge AI: Downloads, Builds, Testserver, lokale KI und Speicher.
+mod app;
+mod archive;
+mod builder;
+mod commands;
+mod download;
+mod engine;
+mod error;
+mod events;
+mod ollama;
+mod paths;
+mod pc;
+mod process;
+mod server;
+mod server_config;
+mod server_software;
+mod storage;
+mod task;
+#[cfg(test)]
+mod testing;
+mod toolchain;
+
+use tauri::{Manager, RunEvent, WindowEvent};
+
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|handle, _, _| {
+            app::show_window(handle);
+        }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .run(tauri::generate_context!())
-        .expect("BlockForge AI konnte nicht gestartet werden");
+        .setup(|tauri| {
+            let handle = tauri.handle();
+            tauri.manage(app::App::new(handle));
+            tauri.resources_table().add(app::ExitHook(handle.clone()));
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                app::request_close(window.app_handle());
+            }
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::host_info,
+            commands::load_state,
+            commands::save_state,
+            commands::save_file,
+            commands::wipe,
+            commands::set_close_guard,
+            commands::build_project,
+            commands::cancel_build,
+            commands::open_output_folder,
+            commands::server_start,
+            commands::server_stop,
+            commands::server_command,
+            commands::server_open_folder,
+            commands::server_reset_world,
+            commands::server_delete,
+            commands::ai_start,
+            commands::ai_cancel_start,
+            commands::ai_remove,
+            commands::ai_models,
+            commands::ai_pull,
+            commands::ai_delete_model,
+            commands::ai_unload_model,
+            commands::ai_chat,
+            commands::ai_cancel_request,
+        ])
+        .build(tauri::generate_context!())
+        .expect("BlockForge AI konnte nicht gestartet werden")
+        .run(|handle, event| {
+            if let RunEvent::Exit = event {
+                app::shutdown_blocking(handle);
+            }
+        });
 }
