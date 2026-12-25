@@ -114,6 +114,7 @@ function finish(projectId: string, error: unknown) {
   const message = error instanceof Error ? error.message : String(error);
   if (getProject(projectId))
     addMessage(projectId, { role: "ai", text: aborted ? "Gestoppt." : `Fehler: ${message}` });
+  if (aborted) consoleBuffer.push("Abgebrochen", "warn");
   setView({
     live: null,
     steps: replaceActive(view.steps, aborted ? "skip" : "error"),

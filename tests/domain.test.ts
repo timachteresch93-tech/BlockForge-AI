@@ -3,7 +3,7 @@ import { zipSync } from "fflate";
 import { buildMessages, CTX, parseFiles, streamState } from "@/domain/ai-protocol";
 import { autoFix, checkProject, isError } from "@/domain/check";
 import { diffFiles, diffLines } from "@/domain/diff";
-import { parseIdea } from "@/domain/home-intent";
+import { findWishes, parseIdea } from "@/domain/home-intent";
 import { legalText } from "@/domain/legal";
 import { analyzeLog, isCompileError } from "@/domain/log-analysis";
 import { parseCommands, shopItems, ymlCommands } from "@/domain/plugin-info";
@@ -11,7 +11,7 @@ import { bytesToContent, cleanPath, contentToBytes, type Files } from "@/domain/
 import { serverPlan } from "@/domain/server-plan";
 import { checkSetting, DEFAULT_SETTINGS } from "@/domain/settings";
 import type { SoftwareId } from "@/domain/software";
-import { addFeature, createFiles, FEATURE_IDS } from "@/domain/templates";
+import { addFeature, classOf, createFiles, FEATURE_IDS, slugOf } from "@/domain/templates";
 import { detectPlatform, makeZip, readZip } from "@/domain/zip";
 
 const bytes = (text: string) => new TextEncoder().encode(text);
@@ -333,4 +333,14 @@ test("UTF-16-Text aus der Windows PowerShell wird gelesen", () => {
   const utf16 = Uint8Array.from([0xff, 0xfe, ...new Uint8Array(new Uint16Array([72, 228]).buffer)]);
   expect(bytesToContent("log.txt", utf16)).toBe("Hä");
   expect(bytesToContent("a.bin", Uint8Array.from([0xff, 0xfe, 0, 0]))).toStartWith("base64:");
+});
+
+test("Namen: ß, Windows-Gerätenamen und Umlaute in Befehlen", () => {
+  expect(classOf("Grüße Welt")).toBe("GrusseWelt");
+  expect(classOf("CON")).toBe("CONProjekt");
+  expect(slugOf("Aux")).toBe("auxprojekt");
+  expect(findWishes("Befehl /grüße und /schließen bitte").commands).toEqual([
+    "gruesse",
+    "schliessen",
+  ]);
 });

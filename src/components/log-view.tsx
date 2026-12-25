@@ -1,6 +1,6 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ArrowDown, Copy } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { formatClock } from "@/domain/format";
 import { copyText } from "@/lib/copy-text";
@@ -46,6 +46,15 @@ export function LogView({
 
   useEffect(() => list.scrollToEnd(), [list]);
 
+  // Umgebrochene Zeilen werden erst nach dem Messen höher, das Ende rückt dann noch einmal nach unten
+  const height = list.getTotalSize();
+  const follow = useRef(atEnd);
+  follow.current = atEnd;
+  useLayoutEffect(() => {
+    const element = scroller.current;
+    if (element && height && follow.current) element.scrollTop = element.scrollHeight;
+  }, [height]);
+
   const copy = () => void copyText(lines.map((line) => line.text).join("\n"), "Meldungen kopiert");
 
   return (
@@ -62,7 +71,7 @@ export function LogView({
         onScroll={() => setAtEnd(list.isAtEnd(END_THRESHOLD))}
       >
         {lines.length === 0 && <p className="font-sans text-sm">{empty}</p>}
-        <div className="relative" style={{ height: list.getTotalSize() }}>
+        <div className="relative" style={{ height }}>
           {list.getVirtualItems().map(({ index, key, start }) => {
             const line = lines[index];
             if (!line) return null;

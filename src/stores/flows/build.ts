@@ -20,7 +20,7 @@ import { runAiEdit } from "./ai-edit";
 const DIRECTLY_USABLE: Output[] = ["ZIP", "LUA"];
 /** Kann die Windows-App dieses Projekt selbst kompilieren? */
 export const canCompile = ({ sw }: Pick<Project, "sw">) =>
-  inApp && SOFTWARE[sw].output === "JAR" && SOFTWARE[sw].family !== "nukkit";
+  inApp && ["JAR", "SERVER"].includes(SOFTWARE[sw].output) && SOFTWARE[sw].family !== "nukkit";
 
 /** Prüft und baut das geöffnete Projekt. */
 export async function buildCurrentProject(): Promise<void> {

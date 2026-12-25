@@ -54,7 +54,7 @@ export type Family =
   | "geyser"
   | "pocketmine"
   | "nukkit";
-export type Output = "JAR" | "ZIP" | "PHAR" | "LUA";
+export type Output = "JAR" | "SERVER" | "ZIP" | "PHAR" | "LUA";
 export type Software = {
   group: string;
   family: Family;
@@ -334,9 +334,9 @@ const SOFTWARE_DATA = {
   Minestom: {
     group: "Sonstige",
     family: "minestom",
-    output: "JAR",
+    output: "SERVER",
     versions: Object.keys(MINESTOM),
-    note: "Minestom ist eine Bibliothek. Du erhältst einen eigenen Server als JAR.",
+    note: "Minestom ist eine Bibliothek. Du erhältst einen eigenen Server als ZIP.",
   },
   Cuberite: {
     group: "Sonstige",
@@ -388,12 +388,14 @@ export const isSoftware = (value: unknown): value is SoftwareId =>
 export const GROUPS = [...new Set(SOFTWARE_IDS.map((id) => SOFTWARE[id].group))];
 export const OUTPUT_LABEL: Record<Output, string> = {
   JAR: "JAR-Datei",
+  SERVER: "Server (ZIP)",
   ZIP: "Datapack (ZIP)",
   PHAR: "PHAR-Datei",
   LUA: "Lua-Plugin",
 };
 export const BUILD_LABEL: Record<Output, string> = {
   JAR: "JAR bauen",
+  SERVER: "Server bauen",
   ZIP: "Datapack bauen",
   PHAR: "PHAR bauen",
   LUA: "Lua-Plugin bauen",

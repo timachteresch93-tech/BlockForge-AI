@@ -30,11 +30,14 @@ const findVersion = (text: string, versions: readonly string[]) =>
 
 const KNOWN_COMMANDS = new Set(FEATURE_IDS.flatMap((id) => Object.keys(FEATURES[id].commands)));
 
+/** Befehle dürfen in Minecraft keine Umlaute enthalten. */
+const UMLAUTS: Record<string, string> = { ä: "ae", ö: "oe", ü: "ue", ß: "ss" };
+
 /** Bausteine und freie Befehle, die sich ohne KI aus einem Text erkennen lassen. */
 export function findWishes(text: string): { features: FeatureId[]; commands: string[] } {
-  const named = [...text.matchAll(/(?:^|[\s(„"'`])\/([a-z][a-z0-9_]{1,20})\b/gi)].map((m) =>
-    (m[1] ?? "").toLowerCase(),
-  );
+  const named = [
+    ...text.matchAll(/(?:^|[\s(„"'`])\/([a-zäöü][a-z0-9_äöüß]{1,20})(?![\wäöüß])/gi),
+  ].map((m) => (m[1] ?? "").toLowerCase().replace(/[äöüß]/g, (c) => UMLAUTS[c] ?? c));
   return {
     features: FEATURE_IDS.filter((id) => FEATURES[id].pattern.test(text)),
     commands: [...new Set(named)].filter((command) => !KNOWN_COMMANDS.has(command)),

@@ -1,7 +1,14 @@
 import { toast } from "sonner";
 import { autoFix } from "@/domain/check";
 import { parseIdea } from "@/domain/home-intent";
-import { type Attachment, baseName, cleanPath, findPath, MAX_FILE_BYTES } from "@/domain/project";
+import {
+  type Attachment,
+  baseName,
+  cleanPath,
+  findPath,
+  MAX_FILE_BYTES,
+  MAX_PROJECT_NAME,
+} from "@/domain/project";
 import { pickVersion, SOFTWARE } from "@/domain/software";
 import { addFeature, classOf, FEATURES, type FeatureId } from "@/domain/templates";
 import { detectPlatform, MAX_ZIP_BYTES, makeZip, readZip } from "@/domain/zip";
@@ -86,8 +93,11 @@ export async function importProject(file: File): Promise<boolean> {
     if (!count) throw new Error("Keine passenden Dateien gefunden");
     const { sw, ver } = detectPlatform(files);
     createProject({ name: file.name.replace(/(-quellcode)?\.zip$/i, ""), sw, ver, files });
-    const rest = skipped.length ? `, ${skipped.length} übersprungen` : "";
-    toast.success(`${count} Dateien importiert als ${sw}-Projekt${rest}`);
+    toast.success(`Als ${sw}-Projekt importiert, Dateien: ${count}`);
+    if (skipped.length) {
+      const more = skipped.length > 3 ? ` und ${skipped.length - 3} weitere` : "";
+      toast.info(`Übersprungen: ${skipped.slice(0, 3).map(baseName).join(", ")}${more}`);
+    }
     return true;
   } catch (error) {
     toast.error(`Import fehlgeschlagen: ${toHostError(error).message}`);
@@ -105,12 +115,17 @@ export async function exportProject(id: string): Promise<void> {
 export async function askRenameProject(id: string): Promise<void> {
   const project = getProject(id);
   if (!project) return;
-  const name = await prompt({
+  await prompt({
     title: "Projekt umbenennen",
     value: project.name,
     hint: "Ändert nur den Anzeigenamen, nicht den Code.",
+    submit: (name) => {
+      if (!name.trim()) return "Bitte gib einen Namen ein";
+      if (name.trim().length > MAX_PROJECT_NAME) return `Höchstens ${MAX_PROJECT_NAME} Zeichen`;
+      setProjectName(id, name);
+      return null;
+    },
   });
-  if (name) setProjectName(id, name);
 }
 
 /** Löscht nach Rückfrage Projekt und Testserver. Ein laufender Vorgang wird vorher gestoppt. */

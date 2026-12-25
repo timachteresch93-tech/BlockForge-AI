@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { uid } from "@/domain/format";
 import {
   type ChatMessage,
+  clashesWithFolder,
   cleanPath,
   type Files,
   findPath,
@@ -106,6 +107,8 @@ export function removeProject(id: string) {
   });
 }
 
+const SAME_NAME = "Datei und Ordner dürfen nicht gleich heißen";
+
 export function setProjectName(id: string, name: string) {
   const title = name.trim().slice(0, MAX_PROJECT_NAME);
   if (title) patch(id, () => ({ name: title, updated: Date.now() }));
@@ -161,6 +164,7 @@ export function setFile(id: string, input: string, content: string, overwrite = 
   if (!project || !path) return "Ungültiger Dateipfad";
   const existing = findPath(project.files, path);
   if (existing && !overwrite) return "Diese Datei gibt es schon";
+  if (clashesWithFolder(project.files, path)) return SAME_NAME;
   writeFiles(id, { ...project.files, [existing ?? path]: content });
   if (useProjects.getState().currentId === id) selectFile(existing ?? path);
   return null;
@@ -175,6 +179,7 @@ export function renameFile(id: string, from: string, input: string): string | nu
   if (to === from) return null;
   const existing = findPath(project.files, to);
   if (existing && existing !== from) return "Diese Datei gibt es schon";
+  if (clashesWithFolder(without(project.files, from), to)) return SAME_NAME;
   const wasActive = useProjects.getState().activeFile === from;
   writeFiles(id, { ...without(project.files, from), [to]: content });
   if (wasActive) selectFile(to);

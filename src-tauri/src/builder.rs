@@ -11,6 +11,7 @@ use crate::error::{Error, Result, is_locked};
 use crate::events::{Emit, Event, LogKind, LogLine, SharedReport};
 use crate::paths::{Files, Paths, check_id, remove_dir, remove_file, write_files};
 use crate::process;
+use crate::server_config::clean_line;
 use crate::task::{blocking, check, lock};
 use crate::toolchain::Toolchain;
 
@@ -160,7 +161,7 @@ impl Builder {
                 } else {
                     LogKind::Plain
                 };
-                LogLine::new(line, kind)
+                LogLine::new(clean_line(&line), kind)
             },
         )
         .await
@@ -232,6 +233,31 @@ fn prepare(dir: &Path, files: &Files) -> Result<()> {
     write_files(dir, files)
 }
 
+/// Name der zuletzt veröffentlichten Datei, liegt im Arbeitsordner des Projekts.
+const OUTPUT_NOTE: &str = ".gradle/blockforge-output.txt";
+
+/// Heißt die Datei eines anderen Projekts schon so, kommt eine Nummer dazu.
+fn free_name(dir: &Path, name: &str) -> String {
+    let taken: Vec<String> = dir
+        .parent()
+        .and_then(|projects| std::fs::read_dir(projects).ok())
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|entry| entry.path() != dir)
+        .filter_map(|entry| std::fs::read_to_string(entry.path().join(OUTPUT_NOTE)).ok())
+        .map(|name| name.to_lowercase())
+        .collect();
+    let (stem, extension) = name.rsplit_once('.').unwrap_or((name, ""));
+    let mut free = name.to_string();
+    let mut number = 2;
+    while taken.contains(&free.to_lowercase()) {
+        free = format!("{stem} ({number}).{extension}");
+        number += 1;
+    }
+    free
+}
+
 /// Sucht das Ergebnis und kopiert es in den Ausgabeordner.
 fn publish(dir: &Path, output: &Path, dist: bool) -> Result<BuildResult> {
     let (folder, extension) = if dist {
@@ -255,6 +281,7 @@ fn publish(dir: &Path, output: &Path, dist: bool) -> Result<BuildResult> {
     let (size, source, name) =
         best.ok_or_else(|| Error::new("Gradle war erfolgreich, hat aber keine Datei erzeugt."))?;
     std::fs::create_dir_all(output)?;
+    let name = free_name(dir, &name);
     let file = output.join(&name);
     std::fs::copy(source, &file).map_err(|error| {
         if is_locked(&error) {
@@ -266,6 +293,9 @@ fn publish(dir: &Path, output: &Path, dist: bool) -> Result<BuildResult> {
             error.into()
         }
     })?;
+    let note = dir.join(OUTPUT_NOTE);
+    std::fs::create_dir_all(note.parent().unwrap_or(dir))?;
+    std::fs::write(note, &name)?;
     Ok(BuildResult { file, name, size })
 }
 
@@ -318,6 +348,24 @@ mod tests {
         let result = publish(dir.path(), &output, false).unwrap();
         assert_eq!((result.name.as_str(), result.size), ("mod-1.0.jar", 2));
         assert!(output.join("mod-1.0.jar").exists());
+    }
+
+    #[test]
+    fn publish_keeps_the_files_of_other_projects() {
+        let dir = tempfile::tempdir().unwrap();
+        let output = dir.path().join("out");
+        let build = |id: &str, content: &str| {
+            let project = dir.path().join("projects").join(id);
+            let files = Files::from([("build/libs/Doppelt-1.0.0.jar".into(), content.into())]);
+            write_files(&project, &files).unwrap();
+            publish(&project, &output, false).unwrap().name
+        };
+        assert_eq!(build("eins", "1"), "Doppelt-1.0.0.jar");
+        assert_eq!(build("zwei", "2"), "Doppelt-1.0.0 (2).jar");
+        assert_eq!(build("eins", "3"), "Doppelt-1.0.0.jar");
+        assert_eq!(build("zwei", "4"), "Doppelt-1.0.0 (2).jar");
+        let first = std::fs::read_to_string(output.join("Doppelt-1.0.0.jar")).unwrap();
+        assert_eq!(first, "3");
     }
 
     /// Braucht Java 25 und Gradle in %LOCALAPPDATA%\BlockForgeAI\tools (wird nur gelesen).

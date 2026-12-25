@@ -1,6 +1,7 @@
 import { unzipSync, zipSync } from "fflate";
 import {
   bytesToContent,
+  clashesWithFolder,
   cleanPath,
   contentToBytes,
   type Files,
@@ -70,7 +71,8 @@ export function readZip(archive: Uint8Array): { files: Files; skipped: string[] 
     const path = cleanPath(name.slice(top.length));
     const usable = path && bytes && bytes.length <= MAX_FILE_BYTES && !isIgnoredPath(path);
     // Namen, die sich nur in Groß-/Kleinschreibung unterscheiden, wären unter Windows dieselbe Datei
-    if (usable && !findPath(files, path)) files[path] = bytesToContent(path, bytes);
+    if (usable && !findPath(files, path) && !clashesWithFolder(files, path))
+      files[path] = bytesToContent(path, bytes);
     else skipped.push(name);
   }
   return { files, skipped };

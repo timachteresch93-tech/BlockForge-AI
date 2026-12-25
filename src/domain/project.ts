@@ -119,6 +119,15 @@ export const changedFiles = (before: Files, after: Files) =>
 export const sameFiles = (a: Files, b: Files) =>
   a === b || (Object.keys(a).length === Object.keys(b).length && changedFiles(a, b).length === 0);
 
+/** Windows erlaubt keine Datei und keinen Ordner mit demselben Namen. */
+export function clashesWithFolder(files: Files, path: string): boolean {
+  const lower = path.toLowerCase();
+  return Object.keys(files).some((name) => {
+    const other = name.toLowerCase();
+    return other.startsWith(`${lower}/`) || lower.startsWith(`${other}/`);
+  });
+}
+
 /** Sucht eine Datei ohne Rücksicht auf Groß-/Kleinschreibung, so wie Windows. */
 export function findPath(files: Files, path: string): string | null {
   if (Object.hasOwn(files, path)) return path;

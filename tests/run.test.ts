@@ -382,6 +382,8 @@ test("Dateien: Umbenennen, doppelte Namen und Stände", () => {
   const { id } = project();
   expect(setFile(id, "readme.MD", "")).toBe("Diese Datei gibt es schon");
   expect(setFile(id, "constructor", "x")).toBeNull();
+  expect(setFile(id, "src", "x")).toContain("nicht gleich");
+  expect(setFile(id, "build.gradle/x.txt", "x")).toContain("nicht gleich");
   expect(renameFile(id, "constructor", "../x")).toBe("Ungültiger Dateipfad");
   expect(renameFile(id, "constructor", "Constructor")).toBeNull();
   expect(useProjects.getState().activeFile).toBe("Constructor");
