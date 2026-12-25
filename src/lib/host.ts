@@ -112,7 +112,8 @@ export const host = {
   sendServerCommand: (text: string) => invoke<void>("server_command", { text }),
   openServerFolder: (id: string) => invoke<void>("server_open_folder", { id }),
   resetServerWorld: (id: string) => invoke<void>("server_reset_world", { id }),
-  deleteServer: (id: string) => invoke<void>("server_delete", { id }),
+  /** Löscht Testserver und Arbeitskopie eines Projekts. Fertige JARs bleiben. */
+  deleteProjectData: (id: string) => invoke<void>("delete_project_data", { id }),
   onServerState: (handler: (state: ServerState) => void) => on("server-state", handler),
   onServerLog: (handler: (line: LogLine) => void) => on("server-log", handler),
 

@@ -38,12 +38,23 @@ export async function testPlugin(): Promise<void> {
   await startRun(
     { kind: "test", label: "Testserver wird vorbereitet", projectId: project.id },
     async (run) => {
-      if (isServerOn()) await stopServer();
-      beginServer(run.projectId, "Dein Projekt wird gebaut");
+      // Ein laufender Server bleibt an, bis der neue Stand gebaut ist
+      let begun = false;
+      const begin = (text: string) => {
+        begun = true;
+        beginServer(run.projectId, getSettings().srvPort, text);
+      };
+      if (!isServerOn()) begin("Dein Projekt wird gebaut");
       try {
         if (!(await buildProject(run))) {
-          abandonServer("Das Projekt ließ sich nicht bauen. Der Testserver wurde nicht gestartet.");
+          const problem = "Das Projekt ließ sich nicht bauen.";
+          if (begun) abandonServer(`${problem} Der Testserver wurde nicht gestartet.`);
+          else toast.error(`${problem} Der Testserver läuft mit dem alten Stand weiter.`);
           return;
+        }
+        if (!begun) {
+          await stopServer();
+          begin("Testserver wird vorbereitet");
         }
         const { id, name, files } = run.project();
         const { srvPort, srvRam, srvOnline, srvFlat, eula } = getSettings();
@@ -68,7 +79,7 @@ export async function testPlugin(): Promise<void> {
           host.stopServer,
         );
       } catch (error) {
-        abandonServer(isAbort(error) ? "" : toHostError(error).message);
+        if (begun) abandonServer(isAbort(error) ? "" : toHostError(error).message);
         throw error;
       }
     },

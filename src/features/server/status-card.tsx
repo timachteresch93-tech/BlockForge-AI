@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { CircleCheck, CircleStop, OctagonX, Play, RotateCw, Server, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -7,12 +8,17 @@ import type { ServerPlan } from "@/domain/server-plan";
 import { cn } from "@/lib/utils";
 import { stopTest, testPlugin } from "@/stores/flows/test-server";
 import { getProject } from "@/stores/projects";
-import { useServer } from "@/stores/server";
+import { useRun } from "@/stores/run";
+import { useForeignServer, useServer } from "@/stores/server";
 
 type Look = { icon: typeof Server; tone: string; title: string };
 
-function useLook(isProxy: boolean): Look {
+const OFF: Look = { icon: Server, tone: "bg-muted text-muted-foreground", title: "Gestoppt" };
+
+function useLook(isProxy: boolean, foreign: boolean): Look {
   const { state, text, crashed } = useServer();
+  if (foreign && state === "off") return OFF;
+  if (foreign && state === "on") return { ...OFF, title: "Läuft für ein anderes Projekt" };
   if (state === "on")
     return {
       icon: CircleCheck,
@@ -33,7 +39,7 @@ function useLook(isProxy: boolean): Look {
       tone: "bg-destructive/12 text-destructive",
       title: text || "Der Testserver wurde beendet.",
     };
-  return { icon: Server, tone: "bg-muted text-muted-foreground", title: "Gestoppt" };
+  return OFF;
 }
 
 const START_HINT =
@@ -47,11 +53,15 @@ export function StatusCard({
   projectId: string;
 }) {
   const { state, crashed, pct, projectId: serverProject } = useServer();
-  const { icon: Icon, tone, title } = useLook(plan.kind === "velocity");
+  const foreign = useForeignServer(projectId);
+  const run = useRun((s) => s.active);
+  const rebuilding = state === "on" && run?.kind === "test";
+  const { icon: Icon, tone, title } = useLook(plan.kind === "velocity", foreign);
   const busy = state === "work" || state === "stop";
-  const other = state !== "off" && serverProject !== projectId;
   const otherName = getProject(serverProject)?.name;
-  const hint = [state === "off" && !crashed && START_HINT, plan.note].filter(Boolean).join(" ");
+  const hint = [state === "off" && (foreign || !crashed) && START_HINT, plan.note]
+    .filter(Boolean)
+    .join(" ");
 
   return (
     <Card className="gap-4 px-5 py-5">
@@ -77,9 +87,13 @@ export function StatusCard({
             </Button>
           )}
           {!busy && (
-            <Button onClick={() => void testPlugin()}>
-              {state === "on" ? <RotateCw /> : <Play />}
-              {state === "on" ? "Neu bauen und neu starten" : "Plugin testen"}
+            <Button disabled={run !== null} onClick={() => void testPlugin()}>
+              {rebuilding ? <Spinner /> : state === "on" ? <RotateCw /> : <Play />}
+              {rebuilding
+                ? "Wird neu gebaut"
+                : state === "on"
+                  ? "Neu bauen und neu starten"
+                  : "Plugin testen"}
             </Button>
           )}
         </div>
@@ -96,7 +110,12 @@ export function StatusCard({
           )}
         </div>
       )}
-      {other && (
+      {run?.projectId === projectId && (
+        <Button asChild variant="link" className="h-auto self-start p-0">
+          <Link to="/workspace">Ausgabe im Arbeitsbereich ansehen</Link>
+        </Button>
+      )}
+      {foreign && state !== "off" && (
         <p className="rounded-md bg-warning/10 px-3 py-2 text-warning">
           Der Server läuft gerade für {otherName ? `„${otherName}“` : "ein anderes Projekt"}. „Neu
           bauen und neu starten“ wechselt zu diesem Projekt.

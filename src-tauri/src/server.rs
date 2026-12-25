@@ -30,6 +30,8 @@ use crate::toolchain::Toolchain;
 
 /// So lange darf der Server nach „stop“ seine Welt speichern.
 const STOP_LIMIT: Duration = Duration::from_secs(25);
+/// Vor dem fertigen Start gibt es noch nichts zu speichern.
+const STOP_LIMIT_STARTING: Duration = Duration::from_secs(10);
 const JAR_NOTE: &str = "blockforge-jar.txt";
 const PACK_NOTE: &str = "blockforge-datapack.txt";
 
@@ -125,6 +127,7 @@ impl Server {
         }
         self.state(ServerPhase::Work, "Testserver wird vorbereitet", -1, false);
         let velocity = request.kind == ServerKind::Velocity;
+        let port = request.port as u16;
         let launched = self.prepare(request, jar, &session.stop).await;
         match launched {
             Ok(process) => {
@@ -135,7 +138,9 @@ impl Server {
                 };
                 self.state(ServerPhase::Work, text, -1, false);
                 let server = self.clone();
-                tokio::spawn(async move { server.supervise(process, &session, velocity).await });
+                tokio::spawn(
+                    async move { server.supervise(process, &session, velocity, port).await },
+                );
                 Ok(())
             }
             Err(error) => {
@@ -238,15 +243,14 @@ impl Server {
     }
 
     /// Begleitet den laufenden Prozess bis zu seinem Ende.
-    async fn supervise(&self, mut process: Process, session: &Session, velocity: bool) {
+    async fn supervise(&self, mut process: Process, session: &Session, velocity: bool, port: u16) {
         let ready = Arc::new(AtomicBool::new(false));
         let emit = self.emit.clone();
         let pump = LogPump::new(move |line| emit(Event::ServerLog(line)));
-        let classify_line = {
+        let mark_ready = {
             let (ready, emit, stop) = (ready.clone(), self.emit.clone(), session.stop.clone());
-            move |line: String| {
-                let line = clean_line(&line);
-                if is_ready(&line) && !ready.swap(true, Ordering::Relaxed) && !stop.is_cancelled() {
+            move || {
+                if !ready.swap(true, Ordering::Relaxed) && !stop.is_cancelled() {
                     emit(Event::ServerState(ServerState {
                         state: ServerPhase::On,
                         text: String::new(),
@@ -254,10 +258,38 @@ impl Server {
                         crashed: false,
                     }));
                 }
+            }
+        };
+        let classify_line = {
+            let mark_ready = mark_ready.clone();
+            move |line: String| {
+                let line = clean_line(&line);
+                if is_ready(&line) {
+                    mark_ready();
+                }
                 let kind = classify(&line);
                 LogLine::new(line, kind)
             }
         };
+        if velocity {
+            // Bei sehr vielen Meldungen verwirft Velocity auch die Zeile „Done“.
+            let (ready, done) = (ready.clone(), session.done.clone());
+            tokio::spawn(async move {
+                while !ready.load(Ordering::Relaxed) && !done.is_cancelled() {
+                    tokio::time::sleep(Duration::from_secs(3)).await;
+                    if tokio::net::TcpStream::connect((Ipv4Addr::LOCALHOST, port))
+                        .await
+                        .is_ok()
+                    {
+                        tokio::time::sleep(Duration::from_secs(3)).await;
+                        if !done.is_cancelled() {
+                            mark_ready();
+                        }
+                        return;
+                    }
+                }
+            });
+        }
         if let Some(stdin) = process.child.stdin.take() {
             let (sender, receiver) = mpsc::channel(32);
             *lock(&session.input) = Some(sender);
@@ -285,9 +317,14 @@ impl Server {
             if let Some(input) = lock(&session.input).as_ref() {
                 let _ = input.try_send(command.to_string());
             }
+            let limit = if ready.load(Ordering::Relaxed) {
+                STOP_LIMIT
+            } else {
+                STOP_LIMIT_STARTING
+            };
             tokio::select! {
                 code = process.wait() => return code,
-                () = tokio::time::sleep(STOP_LIMIT) => {}
+                () = tokio::time::sleep(limit) => {}
                 () = session.kill.cancelled() => {}
             }
             process.kill();

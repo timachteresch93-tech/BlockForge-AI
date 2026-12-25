@@ -3,7 +3,7 @@ import { Card } from "@/components/ui/card";
 import { useServer } from "@/stores/server";
 import { CommandLine } from "./command-line";
 
-export function ServerConsole() {
+export function ServerConsole({ example }: { example: string }) {
   const lines = useServer((s) => s.log);
   return (
     <Card className="gap-0 py-0">
@@ -21,7 +21,7 @@ export function ServerConsole() {
         empty="Hier erscheinen die Meldungen des Servers."
         className="h-96"
       />
-      <CommandLine />
+      <CommandLine example={example} />
     </Card>
   );
 }

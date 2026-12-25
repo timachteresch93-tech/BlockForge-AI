@@ -123,8 +123,8 @@ export async function askDeleteProject(id: string): Promise<boolean> {
   if (useServer.getState().projectId === id) await stopServer();
   removeProject(id);
   if (inApp)
-    await host.deleteServer(id).catch((error) => {
-      toast.error(`Testserver nicht gelöscht: ${toHostError(error).message}`);
+    await host.deleteProjectData(id).catch((error) => {
+      toast.error(`Dateien des Projekts nicht gelöscht: ${toHostError(error).message}`);
     });
   await flush();
   toast.success("Projekt gelöscht");

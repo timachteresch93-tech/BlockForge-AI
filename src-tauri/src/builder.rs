@@ -192,6 +192,13 @@ impl Builder {
         })
     }
 
+    /// Löscht die Arbeitskopie eines Projekts.
+    pub async fn delete(&self, id: &str) -> Result<()> {
+        check_id(id)?;
+        let dir = self.projects.join(id);
+        blocking(move || remove_dir(&dir)).await
+    }
+
     /// Löscht nur die internen Arbeitskopien, nicht die fertigen JARs.
     pub async fn wipe(&self) -> Result<()> {
         if self.busy() {

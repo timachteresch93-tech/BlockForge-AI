@@ -279,9 +279,19 @@ test("Testserver startet nicht, wenn der Build scheitert", async () => {
   fake.startServer = async () => {
     started = true;
   };
+  useServer.setState({ state: "off", projectId: null });
   await testPlugin();
   expect(started).toBe(false);
   expect(useServer.getState()).toMatchObject({ state: "off", crashed: true });
+
+  let stopped = false;
+  fake.stopServer = async () => {
+    stopped = true;
+  };
+  useServer.setState({ state: "on", crashed: false });
+  await testPlugin();
+  expect(stopped).toBe(false);
+  expect(useServer.getState()).toMatchObject({ state: "on", crashed: false });
 });
 
 test("Server-Log ist begrenzt, zählt Fehler und liefert den richtigen Ausschnitt", async () => {

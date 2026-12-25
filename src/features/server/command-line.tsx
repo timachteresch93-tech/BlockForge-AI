@@ -8,7 +8,7 @@ import { sendCommand, useServer } from "@/stores/server";
 const history: string[] = [];
 const MAX_HISTORY = 100;
 
-export function CommandLine() {
+export function CommandLine({ example }: { example: string }) {
   const ready = useServer((s) => s.state === "on");
   const [text, setText] = useState("");
   /** Stelle im Verlauf, history.length = neue Eingabe */
@@ -46,7 +46,7 @@ export function CommandLine() {
         aria-label="Befehl an den Server"
         placeholder={
           ready
-            ? "Befehl an den Server, zum Beispiel: help"
+            ? `Befehl an den Server, zum Beispiel: ${example}`
             : "Befehle gehen, sobald der Server läuft"
         }
         className="border-0 bg-transparent! px-1 font-mono text-xs! shadow-none focus-visible:ring-0"

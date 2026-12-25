@@ -188,9 +188,11 @@ pub async fn server_reset_world(app: State<'_, App>, id: String) -> Result<()> {
     app.server.reset_world(&id).await
 }
 
+/// Löscht Testserver und Arbeitskopie eines Projekts.
 #[tauri::command]
-pub async fn server_delete(app: State<'_, App>, id: String) -> Result<()> {
-    app.server.delete(&id).await
+pub async fn delete_project_data(app: State<'_, App>, id: String) -> Result<()> {
+    app.server.delete(&id).await?;
+    app.builder.delete(&id).await
 }
 
 #[tauri::command]

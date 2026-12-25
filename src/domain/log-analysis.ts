@@ -106,6 +106,11 @@ export function analyzeLog(log: string, files: Files = {}): LogAnalysis {
     const match = log.match(pattern);
     return match ? [{ title, help: help(match) }] : [];
   });
+  // Ohne bekanntes Muster hilft wenigstens die eigentliche Ursache, sie steht im letzten „Caused by“
+  const cause =
+    log.match(/Caused by: .+/g)?.at(-1) ?? log.match(/^.*?\b[\w.]+(?:Exception|Error): .+/m)?.[0];
+  if (!items.length && cause)
+    items.push({ title: "Ursache laut Log", help: cause.replace("Caused by: ", "").trim() });
   const refs: LogReference[] = [];
   for (const match of log.matchAll(/(?:\(|\s|\/|\\|^)([\w$]+\.java):\[?(\d+)/gm)) {
     const line = Number(match[2]);

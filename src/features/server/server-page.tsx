@@ -4,7 +4,7 @@ import type { Project } from "@/domain/project";
 import { type ServerPlan, serverPlan } from "@/domain/server-plan";
 import { inApp } from "@/lib/host";
 import { useCurrentProject } from "@/stores/projects";
-import { useServer } from "@/stores/server";
+import { useForeignServer, useServer } from "@/stores/server";
 import { JoinGuide } from "./join-guide";
 import { PluginCommands } from "./plugin-commands";
 import { ProblemAlert } from "./problem-alert";
@@ -24,9 +24,12 @@ export function ServerPage() {
       description={plan.ok ? `${project.name} auf ${plan.name}` : project.name}
     >
       {!plan.ok ? (
-        <ServerFiles reason={plan.error} />
+        <ServerFiles software={project.sw} reason={plan.error} />
       ) : !inApp ? (
-        <ServerFiles reason="Der echte Testserver läuft nur in der Windows-App. Hier im Browser kannst du die Dateien für deinen eigenen Server herunterladen." />
+        <ServerFiles
+          software={project.sw}
+          reason="Der echte Testserver läuft nur in der Windows-App. Hier im Browser kannst du die Dateien für deinen eigenen Server herunterladen."
+        />
       ) : (
         <TestServer project={project} plan={plan} />
       )}
@@ -36,14 +39,14 @@ export function ServerPage() {
 
 function TestServer({ project, plan }: { project: Project; plan: ServerPlan & { ok: true } }) {
   const running = useServer((s) => s.state === "on");
-  const foreign = useServer((s) => s.projectId !== project.id);
+  const foreign = useForeignServer(project.id);
   const isProxy = plan.kind === "velocity";
   return (
     <div className="flex flex-col gap-4">
       <StatusCard plan={plan} projectId={project.id} />
-      <ProblemAlert />
+      {!foreign && <ProblemAlert />}
       {running && !foreign && !isProxy && <JoinGuide plan={plan} />}
-      <ServerConsole />
+      <ServerConsole example={isProxy ? "velocity plugins" : "help"} />
       <ServerTools projectId={project.id} plan={plan} />
       <PluginCommands files={project.files} />
     </div>

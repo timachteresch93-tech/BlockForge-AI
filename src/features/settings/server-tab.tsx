@@ -9,12 +9,18 @@ import { Row, RowValue, Section, SwitchRow } from "./rows";
 export function ServerTab() {
   const eula = useSettings((s) => s.eula);
   const ram = useAi((s) => s.info?.pc.ram ?? 0);
+  const tooMuch = useSettings((s) => ram > 0 && s.srvRam * GIB > ram);
   const running = useServer((s) => s.state !== "off");
   return (
     <>
       {running && (
         <p className="px-1 text-muted-foreground text-sm">
           Der Testserver läuft gerade. Änderungen gelten ab dem nächsten Start.
+        </p>
+      )}
+      {tooMuch && (
+        <p role="alert" className="px-1 text-sm text-warning">
+          Der Testserver bekäme mehr Arbeitsspeicher, als dein PC hat. Das macht ihn sehr langsam.
         </p>
       )}
       <Section title="Leistung und Welt">

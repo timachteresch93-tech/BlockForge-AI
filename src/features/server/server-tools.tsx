@@ -5,7 +5,7 @@ import type { ServerPlan } from "@/domain/server-plan";
 import { host, toHostError } from "@/lib/host";
 import { prompt } from "@/stores/dialogs";
 import { askResetWorld } from "@/stores/flows/test-server";
-import { makeOperator, sendCommand, useServer } from "@/stores/server";
+import { makeOperator, sendCommand, useForeignServer, useServer } from "@/stores/server";
 import { getSettings } from "@/stores/settings";
 
 async function askOperator() {
@@ -28,7 +28,8 @@ export function ServerTools({
   projectId: string;
   plan: ServerPlan & { ok: true };
 }) {
-  const running = useServer((s) => s.state === "on");
+  const foreign = useForeignServer(projectId);
+  const running = useServer((s) => s.state === "on") && !foreign;
   const isProxy = kind === "velocity";
   const listsPlugins = ["paper", "purpur", "folia"].includes(kind);
   return (

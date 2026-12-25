@@ -35,7 +35,7 @@ const defaults = {
   stopServer: async () => {},
   sendServerCommand: async (_text: string): Promise<void> => {},
   resetServerWorld: async () => {},
-  deleteServer: async (_id: string): Promise<void> => {},
+  deleteProjectData: async (_id: string): Promise<void> => {},
   startAi: async (_install: boolean): Promise<AiEngineState> => ({
     state: "on",
     installed: true,

@@ -81,6 +81,10 @@ export function serverPlan({ sw, ver }: { sw: SoftwareId; ver: string }): Server
   };
 }
 
+/** Server mit server.properties und einer server.jar zum Starten */
+const CLASSIC = ["bukkit", "fabric", "forge", "neoforge", "sponge", "datapack"];
+export const usesServerProperties = (sw: SoftwareId) => CLASSIC.includes(SOFTWARE[sw].family);
+
 export const serverAddress = (port: number) => (port === 25565 ? "localhost" : `localhost:${port}`);
 
 export const serverProperties = ({ srvPort, srvOnline }: Pick<Settings, "srvPort" | "srvOnline">) =>

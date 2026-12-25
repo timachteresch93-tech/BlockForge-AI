@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { type ServerPlan, serverAddress } from "@/domain/server-plan";
 import { copyText } from "@/lib/copy-text";
-import { useSettings } from "@/stores/settings";
+import { useServer } from "@/stores/server";
 
 function Step({ number, children }: { number: number; children: ReactNode }) {
   return (
@@ -18,7 +18,7 @@ function Step({ number, children }: { number: number; children: ReactNode }) {
 }
 
 export function JoinGuide({ plan: { ver, mod } }: { plan: ServerPlan & { ok: true } }) {
-  const address = useSettings((s) => serverAddress(s.srvPort));
+  const address = useServer((s) => serverAddress(s.port));
   return (
     <Card className="gap-4 px-5 py-5">
       <h2 className="font-medium">So trittst du bei</h2>

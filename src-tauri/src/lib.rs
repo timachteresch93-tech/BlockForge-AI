@@ -63,7 +63,7 @@ pub fn run() {
             commands::server_command,
             commands::server_open_folder,
             commands::server_reset_world,
-            commands::server_delete,
+            commands::delete_project_data,
             commands::ai_start,
             commands::ai_cancel_start,
             commands::ai_remove,

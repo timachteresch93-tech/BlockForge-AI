@@ -8,6 +8,8 @@ import { setSetting } from "./settings";
 type ServerStore = ServerState & {
   /** Projekt, für das der Server zuletzt gestartet wurde */
   projectId: string | null;
+  /** Port, mit dem der Server gestartet wurde */
+  port: number;
   log: LogEntry[];
   /** Anzahl erkannter Fehler seit dem Start */
   errors: number;
@@ -19,9 +21,13 @@ export const useServer = create<ServerStore>()(() => ({
   pct: -1,
   crashed: false,
   projectId: null,
+  port: 25565,
   log: [],
   errors: 0,
 }));
+/** Der Server gehört einem anderen Projekt als dem gezeigten. */
+export const useForeignServer = (projectId: string) =>
+  useServer((s) => s.projectId !== null && s.projectId !== projectId);
 export const isServerOn = () => useServer.getState().state !== "off";
 
 const ERROR_LINE = /Could not load|Error occurred|Exception|Caused by|Failed to load|error:/i;
@@ -49,7 +55,7 @@ export function handleServerState(next: ServerState) {
 }
 
 /** Neuer Start: leert das Log und merkt sich das Projekt. */
-export function beginServer(projectId: string, text: string) {
+export function beginServer(projectId: string, port: number, text: string) {
   buffer.clear();
   useServer.setState({
     state: "work",
@@ -57,6 +63,7 @@ export function beginServer(projectId: string, text: string) {
     pct: -1,
     crashed: false,
     projectId,
+    port,
     log: [],
     errors: 0,
   });
