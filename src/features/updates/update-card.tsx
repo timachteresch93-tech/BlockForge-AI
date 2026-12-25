@@ -12,14 +12,16 @@ import {
 } from "@/components/ui/dialog";
 import { Progress } from "@/components/ui/progress";
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
-import { useUpdater } from "./updater";
+import { useIsRunning } from "@/stores/run";
+import { useInstallUpdate, useUpdateCheck } from "./updater";
 
 /** Hinweis in der Seitenleiste, sobald eine neue Version bereitsteht. */
 export function UpdateCard() {
-  const { status, update, progress, error, install } = useUpdater();
+  const { data: update } = useUpdateCheck();
+  const { mutate: install, isPending: installing, isError, progress } = useInstallUpdate();
+  const running = useIsRunning();
   const [open, setOpen] = useState(false);
   if (!update) return null;
-  const installing = status === "installing";
 
   return (
     <SidebarMenu>
@@ -44,13 +46,20 @@ export function UpdateCard() {
           <div className="max-h-72 overflow-y-auto text-sm leading-relaxed [&_li]:ml-4 [&_li]:list-disc [&_li]:py-0.5">
             <Markdown>{update.body}</Markdown>
           </div>
-          {error && <p className="text-destructive text-sm">{error}</p>}
+          {isError && (
+            <p className="text-destructive text-sm">
+              Das Update konnte nicht installiert werden. Bitte versuche es erneut.
+            </p>
+          )}
+          {running && !installing && (
+            <p className="text-sm text-warning">Warte, bis der laufende Vorgang fertig ist.</p>
+          )}
           {installing && <Progress value={progress} aria-label="Fortschritt des Updates" />}
           <DialogFooter>
             <Button variant="outline" disabled={installing} onClick={() => setOpen(false)}>
               Später
             </Button>
-            <Button disabled={installing} onClick={() => void install()}>
+            <Button disabled={installing || running} onClick={() => install(update)}>
               {installing ? `Wird geladen, ${progress} %` : "Jetzt aktualisieren"}
             </Button>
           </DialogFooter>
