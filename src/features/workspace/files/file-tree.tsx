@@ -69,12 +69,17 @@ export function FileTree({
     if (useWorkspaceView.getState().tab === "preview") setTab("editor");
   };
 
+  const focusRow = (target?: TreeRow) => target && element(target.path)?.focus();
+  /** Danach steht der Fokus auf der Nachbarzeile, sonst ginge er mit der Zeile verloren. */
+  const removeFile = async (row: TreeRow, neighbor: TreeRow | undefined) => {
+    if (await askDeleteFile(projectId, row.path)) setTimeout(() => focusRow(neighbor));
+  };
+
   const onKeyDown = (event: KeyboardEvent) => {
     const path = pathOf(event.target);
     const index = rows.findIndex((row) => row.path === path);
     const row = rows[index];
     if (!row || event.ctrlKey || event.altKey || event.metaKey) return;
-    const focusRow = (target?: TreeRow) => target && element(target.path)?.focus();
     const isOpen = row.folder && !collapsed.has(row.path);
     const actions: Record<string, () => unknown> = {
       ArrowDown: () => focusRow(rows[index + 1]),
@@ -90,7 +95,9 @@ export function FileTree({
       Enter: () => activate(row),
       " ": () => activate(row),
       F2: () => !row.folder && void askRenameFile(projectId, row.path),
-      Delete: () => !row.folder && void askDeleteFile(projectId, row.path),
+      Delete: () => {
+        if (!row.folder) void removeFile(row, rows[index + 1] ?? rows[index - 1]);
+      },
     };
     const action = actions[event.key];
     if (!action) return;

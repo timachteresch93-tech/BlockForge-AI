@@ -77,13 +77,14 @@ function ConfirmDialog({
 }
 
 function PromptDialog({
-  request: { title, value: initial = "", hint, confirmLabel = "OK" },
+  request: { title, value: initial = "", hint, confirmLabel = "OK", submit },
   answer,
 }: {
   request: PromptRequest;
   answer: (value: string | null) => void;
 }) {
   const [value, setValue] = useState(initial);
+  const [problem, setProblem] = useState<string | null>(null);
   return (
     <Dialog open onOpenChange={(open) => !open && answer(null)}>
       <DialogContent aria-describedby={hint ? undefined : ""}>
@@ -91,7 +92,9 @@ function PromptDialog({
           className="grid gap-4"
           onSubmit={(event) => {
             event.preventDefault();
-            answer(value);
+            const error = submit?.(value) ?? null;
+            setProblem(error);
+            if (!error) answer(value);
           }}
         >
           <DialogHeader>
@@ -103,9 +106,18 @@ function PromptDialog({
             aria-label={title}
             value={value}
             maxLength={200}
-            onChange={(event) => setValue(event.target.value)}
+            aria-invalid={problem !== null}
+            onChange={(event) => {
+              setValue(event.target.value);
+              setProblem(null);
+            }}
             onFocus={(event) => event.target.select()}
           />
+          {problem && (
+            <p role="alert" className="text-destructive text-sm">
+              {problem}
+            </p>
+          )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => answer(null)}>
               Abbrechen

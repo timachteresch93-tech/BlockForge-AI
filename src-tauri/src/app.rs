@@ -6,6 +6,7 @@ use std::time::Duration;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, Resource};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+use tokio::sync::Notify;
 
 use crate::builder::Builder;
 use crate::engine::Engine;
@@ -29,6 +30,9 @@ pub struct App {
     pub storage: Arc<Storage>,
     pub close_guard: Mutex<Option<String>>,
     asking: AtomicBool,
+    /// Die Oberfläche hat vor dem Schließen alles gespeichert.
+    pub saved: Notify,
+    saving: AtomicBool,
     closing: Arc<AtomicBool>,
 }
 
@@ -47,6 +51,8 @@ impl App {
             storage: Arc::new(Storage::new(paths.root.clone())),
             close_guard: Mutex::default(),
             asking: AtomicBool::new(false),
+            saved: Notify::new(),
+            saving: AtomicBool::new(false),
             closing,
             tools,
             paths,
@@ -100,8 +106,25 @@ fn emitter(handle: AppHandle, closing: Arc<AtomicBool>) -> Emit {
     })
 }
 
-/// Das Fenster soll schließen: bei laufender Arbeit nachfragen, sonst sauber beenden.
-pub fn request_close(handle: &AppHandle) {
+/// Das Fenster soll schließen: Die Oberfläche speichert zuerst, dann geht es weiter.
+/// Hängt sie, wird trotzdem geschlossen.
+pub fn save_and_close(handle: &AppHandle) {
+    let app = handle.state::<App>();
+    if app.saving.swap(true, Ordering::Relaxed) {
+        return;
+    }
+    let handle = handle.clone();
+    tauri::async_runtime::spawn(async move {
+        let app = handle.state::<App>();
+        let _ = handle.emit("save-before-close", ());
+        let _ = tokio::time::timeout(Duration::from_secs(5), app.saved.notified()).await;
+        app.saving.store(false, Ordering::Relaxed);
+        request_close(&handle);
+    });
+}
+
+/// Bei laufender Arbeit nachfragen, sonst sauber beenden.
+fn request_close(handle: &AppHandle) {
     let app = handle.state::<App>();
     let Some(reason) = app.busy_reason() else {
         return exit(handle);

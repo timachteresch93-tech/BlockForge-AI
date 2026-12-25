@@ -136,24 +136,28 @@ export async function askDeleteProject(id: string): Promise<boolean> {
 /** `folder` füllt den Pfad vor, zum Beispiel aus dem Dateibaum. */
 export async function askNewFile(projectId: string, folder = ""): Promise<void> {
   if (!canEdit(projectId)) return;
-  const path = await prompt({
+  await prompt({
     title: "Neue Datei",
     value: folder && `${folder}/`,
     hint: "Zum Beispiel src/main/resources/messages.yml",
+    submit: (value) => (canEdit(projectId) ? setFile(projectId, value, "") : null),
   });
-  if (path !== null && canEdit(projectId)) report(setFile(projectId, path, ""));
 }
 
 export async function askRenameFile(projectId: string, path: string): Promise<void> {
   if (!canEdit(projectId)) return;
-  const next = await prompt({ title: "Datei umbenennen", value: path });
-  if (next !== null && canEdit(projectId)) report(renameFile(projectId, path, next));
+  await prompt({
+    title: "Datei umbenennen",
+    value: path,
+    submit: (value) => (canEdit(projectId) ? renameFile(projectId, path, value) : null),
+  });
 }
 
-export async function askDeleteFile(projectId: string, path: string): Promise<void> {
-  if (!canEdit(projectId)) return;
-  if ((await confirmDelete("Datei löschen?", path)) && canEdit(projectId))
-    deleteFile(projectId, path);
+export async function askDeleteFile(projectId: string, path: string): Promise<boolean> {
+  if (!canEdit(projectId)) return false;
+  if (!(await confirmDelete("Datei löschen?", path)) || !canEdit(projectId)) return false;
+  deleteFile(projectId, path);
+  return true;
 }
 
 /** Übernimmt einen Anhang als Projektdatei. */

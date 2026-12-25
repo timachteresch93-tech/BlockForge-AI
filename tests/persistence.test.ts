@@ -4,6 +4,7 @@ import {
   backupFile,
   browserStorage,
   flush,
+  hasSaveProblem,
   loadState,
   restoreBackup,
   saveNow,
@@ -195,4 +196,36 @@ test("Zurücksetzen behält Anbieterdaten", () => {
   setSetting("author", "x");
   resetSettings();
   expect(getSettings()).toMatchObject({ author: "", legal: { name: "Max" } });
+});
+
+test("Daten einer neueren Version werden nicht überschrieben", async () => {
+  fake.loadState = async () => JSON.stringify({ settings: { v: 9 }, projects: [{ sw: "Neu" }] });
+  await loadState();
+  expect(usePersistence.getState().state).toBe("load-error");
+  setSetting("tab", 8);
+  expect(await flush()).toBe(false);
+  expect(saved).toEqual([]);
+  expect(() => parseBackup('{"settings":{"v":9},"projects":[]}')).toThrow("neueren Version");
+});
+
+test("ungültige Zeitpunkte werden ersetzt", () => {
+  const db = normalizeDb({
+    projects: [{ sw: "Paper", ver: "26.3", updated: 1e300, history: [{ ts: -1e300, files: {} }] }],
+  });
+  expect(() => new Date(db.projects[0]?.updated ?? Number.NaN).toISOString()).not.toThrow();
+  expect(db.projects[0]?.history[0]?.ts).toBe(0);
+});
+
+test("ein Speicherfehler bleibt bis zum nächsten Erfolg sichtbar", async () => {
+  fake.saveState = async () => {
+    throw { cancelled: false, message: "gesperrt" };
+  };
+  setSetting("tab", 6);
+  expect(await flush()).toBe(false);
+  setSetting("tab", 7);
+  expect(usePersistence.getState().state).toBe("pending");
+  expect(hasSaveProblem(usePersistence.getState())).toBe(true);
+  fake.saveState = async (json) => void saved.push(json);
+  expect(await flush()).toBe(true);
+  expect(hasSaveProblem(usePersistence.getState())).toBe(false);
 });

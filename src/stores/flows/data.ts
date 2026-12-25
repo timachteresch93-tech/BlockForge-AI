@@ -27,7 +27,7 @@ export async function askRestoreBackup(file: File): Promise<void> {
     const db = parseBackup(await file.text());
     const accepted = await confirm({
       title: "Sicherung einspielen?",
-      body: `${db.projects.length} Projekte aus der Datei ersetzen alle aktuellen Daten.`,
+      body: `Aktuelle Daten werden ersetzt. Projekte in der Datei: ${db.projects.length}.`,
       confirmLabel: "Einspielen",
       danger: true,
     });

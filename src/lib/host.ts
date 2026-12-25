@@ -96,6 +96,10 @@ export const host = {
   /** Teilt Rust mit, warum das Fenster nicht ohne Nachfrage schließen soll (null = frei). */
   setCloseGuard: (reason: string | null) => invoke<void>("set_close_guard", { reason }),
 
+  /** Vor dem Schließen: `save` abwarten, dann fragt Rust bei Bedarf nach und beendet die App. */
+  onBeforeClose: (save: () => Promise<unknown>) =>
+    on("save-before-close", () => void save().finally(() => invoke<void>("saved_before_close"))),
+
   build: (request: BuildRequest) => invoke<BuildResult>("build_project", { request }),
   cancelBuild: () => invoke<void>("cancel_build"),
   openOutputFolder: () => invoke<void>("open_output_folder"),

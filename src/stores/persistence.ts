@@ -1,4 +1,3 @@
-import { toast } from "sonner";
 import { create } from "zustand";
 import { type Db, emptyDb, normalizeDb, serializeDb } from "@/domain/db";
 import { host, inApp, toHostError } from "@/lib/host";
@@ -17,6 +16,10 @@ export const usePersistence = create<Persistence>()(() => ({
   message: "",
   bytes: 0,
 }));
+
+/** Seit dem letzten Fehler wurde nichts mehr gespeichert, auch wenn gerade ein neuer Versuch läuft. */
+export const hasSaveProblem = ({ state, message }: Persistence) =>
+  message !== "" && state !== "load-error";
 
 export type Storage = {
   load: () => Promise<string | null>;
@@ -41,7 +44,10 @@ function currentDb(): Db {
   const { projects, currentId, unsaved } = useProjects.getState();
   return {
     settings: getSettings(),
-    projects: projects.map((p) => ({ ...p, files: unsaved[p.id] ?? p.files })),
+    projects: projects.map((p) => {
+      const files = unsaved[p.id];
+      return files ? { ...p, files } : p;
+    }),
     current: currentId,
   };
 }
@@ -74,10 +80,7 @@ async function writeUntilClean(): Promise<boolean> {
       lastJson = json;
       usePersistence.setState({ bytes: byteLength(json) });
     } catch (error) {
-      const message = `Speichern fehlgeschlagen: ${toHostError(error).message}`;
-      if (usePersistence.getState().message !== message)
-        toast.error(message, { description: "Bitte exportiere eine Sicherung." });
-      usePersistence.setState({ state: "error", message });
+      usePersistence.setState({ state: "error", message: toHostError(error).message });
       dirty = true;
       return false;
     }

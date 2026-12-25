@@ -60,6 +60,8 @@ impl Storage {
         file.write_all(json.as_bytes())?;
         file.sync_all()?;
         drop(file);
+        make_writable(&state)?;
+        make_writable(&self.backup())?;
         // Eine beschädigte Datei darf die gute Sicherung nicht ersetzen.
         if read_json(&state)?.is_some() {
             retry(|| std::fs::rename(&state, self.backup()))?;
@@ -74,6 +76,20 @@ impl Storage {
         remove_file(&self.backup())?;
         remove_file(&self.state())
     }
+}
+
+/// Ein Schreibschutz würde das Ersetzen der Datei verhindern.
+#[allow(clippy::permissions_set_readonly_false)]
+fn make_writable(path: &Path) -> Result<()> {
+    let Ok(meta) = std::fs::metadata(path) else {
+        return Ok(());
+    };
+    let mut permissions = meta.permissions();
+    if permissions.readonly() {
+        permissions.set_readonly(false);
+        std::fs::set_permissions(path, permissions)?;
+    }
+    Ok(())
 }
 
 fn is_json(text: &str) -> bool {
@@ -135,6 +151,22 @@ mod tests {
         assert_eq!(storage.load().unwrap().unwrap(), "3");
         assert!(storage.save("{kaputt").is_err());
         assert_eq!(storage.load().unwrap().unwrap(), "3");
+    }
+
+    #[test]
+    fn saves_over_write_protected_files() {
+        let (_dir, storage) = storage();
+        storage.save("1").unwrap();
+        storage.save("2").unwrap();
+        for path in [storage.state(), storage.backup()] {
+            let mut permissions = std::fs::metadata(&path).unwrap().permissions();
+            permissions.set_readonly(true);
+            std::fs::set_permissions(&path, permissions).unwrap();
+        }
+        for json in ["3", "4", "5"] {
+            storage.save(json).unwrap();
+        }
+        assert_eq!(storage.load().unwrap().unwrap(), "5");
     }
 
     #[test]

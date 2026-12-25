@@ -5,6 +5,8 @@ import { cn } from "@/lib/utils";
 import { startEngine } from "@/stores/ai";
 import { type Banner, type BannerAction, hideBanner, useBanner } from "@/stores/banner";
 import { openArtifact } from "@/stores/flows/build";
+import { exportBackup } from "@/stores/flows/data";
+import { flush, hasSaveProblem, usePersistence } from "@/stores/persistence";
 
 const STYLE: Record<Banner["type"], string> = {
   ok: "bg-success/10 text-success",
@@ -12,6 +14,34 @@ const STYLE: Record<Banner["type"], string> = {
   error: "bg-destructive/10 text-destructive",
 };
 const ICON = { ok: CircleCheck, warn: TriangleAlert, error: OctagonX };
+
+/** Bleibt stehen, bis wieder gespeichert werden konnte. */
+export function SaveProblemBar() {
+  const problem = usePersistence((s) => (hasSaveProblem(s) ? s.message : null));
+  if (!problem) return null;
+  return (
+    <div
+      role="alert"
+      className={cn("flex shrink-0 items-center gap-3 border-b px-4 py-2 text-sm", STYLE.error)}
+    >
+      <OctagonX className="size-4 shrink-0" />
+      <span className="min-w-0 flex-1" data-selectable>
+        Deine Änderungen sind nicht gespeichert: {problem}
+      </span>
+      <Button
+        size="sm"
+        variant="outline"
+        className="text-foreground"
+        onClick={() => void exportBackup()}
+      >
+        Sicherung exportieren
+      </Button>
+      <Button size="sm" variant="outline" className="text-foreground" onClick={() => void flush()}>
+        Erneut versuchen
+      </Button>
+    </div>
+  );
+}
 
 export function BannerBar() {
   const banner = useBanner();

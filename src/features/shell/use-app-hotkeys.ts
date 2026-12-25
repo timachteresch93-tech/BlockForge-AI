@@ -1,5 +1,6 @@
 import { useHotkeys } from "@tanstack/react-hotkeys";
 import { useNavigate } from "@tanstack/react-router";
+import { useCurrentDialog } from "@/stores/dialogs";
 import { buildCurrentProject } from "@/stores/flows/build";
 import { saveSnapshot } from "@/stores/flows/project";
 import { getCurrentProject } from "@/stores/projects";
@@ -20,6 +21,7 @@ export const SHORTCUTS = [
 
 export function useAppHotkeys(toggleSearch: () => void) {
   const navigate = useNavigate();
+  const asking = useCurrentDialog() !== null;
   useHotkeys(
     [
       { hotkey: "Mod+K", callback: toggleSearch },
@@ -35,6 +37,6 @@ export function useAppHotkeys(toggleSearch: () => void) {
       { hotkey: "Mod+,", callback: () => void navigate({ to: "/settings" }) },
       { hotkey: "Mod+.", callback: () => void stopRun() },
     ],
-    { preventDefault: true, ignoreInputs: false },
+    { preventDefault: true, ignoreInputs: false, enabled: !asking },
   );
 }

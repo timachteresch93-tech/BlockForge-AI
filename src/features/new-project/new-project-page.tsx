@@ -49,10 +49,10 @@ export function NewProjectPage() {
   const form = useForm({
     defaultValues,
     validators: { onChange: schema },
-    onSubmit: ({ value }) => {
+    onSubmit: async ({ value }) => {
       const { name } = createProject(value);
       toast.success(`Projekt „${name}“ erstellt`);
-      void navigate({ to: "/workspace" });
+      await navigate({ to: "/workspace" });
     },
   });
 
@@ -145,9 +145,9 @@ export function NewProjectPage() {
               <form.Subscribe selector={(state) => state.values}>
                 {({ sw, ver }) => <ProjectSummary software={sw} version={ver} />}
               </form.Subscribe>
-              <form.Subscribe selector={(state) => state.canSubmit}>
-                {(canSubmit) => (
-                  <Button type="submit" size="lg" disabled={!canSubmit}>
+              <form.Subscribe selector={(state) => state.canSubmit && !state.isSubmitting}>
+                {(ready) => (
+                  <Button type="submit" size="lg" disabled={!ready}>
                     Projekt anlegen
                   </Button>
                 )}

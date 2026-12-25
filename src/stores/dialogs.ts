@@ -14,6 +14,8 @@ export type PromptRequest = {
   value?: string;
   hint?: string;
   confirmLabel?: string;
+  /** Führt die Eingabe aus. Ein Fehlertext lässt den Dialog offen. */
+  submit?: (value: string) => string | null;
 };
 export type DialogEntry =
   | { id: number; kind: "confirm"; request: ConfirmRequest; answer: (value: boolean) => void }

@@ -308,3 +308,23 @@ test("Rechtstexte setzen Anbieterdaten ein", () => {
   expect(text).toContain("Max");
   expect(text).toContain("[Anschrift fehlt]");
 });
+
+test("Logauswertung nennt Ursachen genau", () => {
+  const help = (log: string) =>
+    analyzeLog(log)
+      .items.map((item) => item.help)
+      .join();
+  expect(analyzeLog("[INFO]: Using async chunk loading").items).toEqual([]);
+  expect(analyzeLog("IllegalStateException: Asynchronous entity add!").items).toHaveLength(1);
+  expect(
+    help("UnsupportedClassVersionError: a/B has been compiled (class file version 69.0)"),
+  ).toContain("Java 25");
+  for (const log of [
+    "UnknownDependencyException: Unknown dependency Vault. Please download and install Vault",
+    "UnknownDependencyException: Unknown/missing dependency plugins: [Vault]. Please",
+  ])
+    expect(help(log)).toEndWith("Server: Vault");
+  expect(help("Mod 'X' (x) 1.0 requires any version of fabric-api, which is missing!")).toEndWith(
+    "fabric-api",
+  );
+});

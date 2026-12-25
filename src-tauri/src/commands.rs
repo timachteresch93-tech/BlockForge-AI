@@ -124,6 +124,12 @@ pub fn set_close_guard(app: State<'_, App>, reason: Option<String>) {
     *lock(&app.close_guard) = reason.filter(|reason| !reason.trim().is_empty());
 }
 
+/// Antwort der Oberfläche auf `save-before-close`.
+#[tauri::command]
+pub fn saved_before_close(app: State<'_, App>) {
+    app.saved.notify_one();
+}
+
 #[tauri::command]
 pub async fn build_project(app: State<'_, App>, request: BuildRequest) -> Result<BuildResult> {
     app.builder.build(request).await

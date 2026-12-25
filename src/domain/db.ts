@@ -28,6 +28,12 @@ const records = (value: unknown): Raw[] =>
 const text = (value: unknown, fallback = "") =>
   typeof value === "string" || typeof value === "number" ? String(value) : fallback;
 const number = (value: unknown, fallback: number) => Number(value) || fallback;
+/** Größter Zeitpunkt, den `Date` darstellen kann */
+const MAX_TIME = 8.64e15;
+const time = (value: unknown, fallback: number) => {
+  const ts = Number(value);
+  return ts > 0 && ts <= MAX_TIME ? ts : fallback;
+};
 const id = (value: unknown) =>
   typeof value === "string" && /^[a-z0-9]+$/.test(value) ? value : uid();
 
@@ -51,7 +57,7 @@ const cleanMessage = (m: Raw): ChatMessage => ({
   id: id(m.id),
   role: m.role === "user" ? "user" : "ai",
   text: text(m.text),
-  ts: number(m.ts, 0),
+  ts: time(m.ts, 0),
   src: text(m.src),
   changed: Array.isArray(m.changed) ? m.changed.map((path) => text(path)) : [],
   atts: records(m.atts).map(cleanAttachment),
@@ -61,7 +67,7 @@ const cleanSnapshot = (h: Raw): Snapshot => ({
   id: id(h.id),
   n: number(h.n, 1),
   label: text(h.label),
-  ts: number(h.ts, 0),
+  ts: time(h.ts, 0),
   files: cleanFiles(h.files),
 });
 
@@ -72,8 +78,8 @@ function cleanProject(p: Raw, keepTrust: boolean): Project | null {
     name: text(p.name).trim().slice(0, MAX_PROJECT_NAME) || "Projekt",
     sw: p.sw,
     ver: text(p.ver).replace(/[^\w.-]/g, ""),
-    created: number(p.created, Date.now()),
-    updated: number(p.updated, Date.now()),
+    created: time(p.created, Date.now()),
+    updated: time(p.updated, Date.now()),
     files: cleanFiles(p.files),
     chat: records(p.chat)
       .filter((m) => typeof m.text === "string")
@@ -90,6 +96,11 @@ function cleanProject(p: Raw, keepTrust: boolean): Project | null {
  */
 export function normalizeDb(input: unknown, { keepTrust = false } = {}): Db {
   const data = record(input);
+  // Ältere Versionen würden unbekannte Projekte und Felder beim nächsten Speichern löschen
+  if (Number(record(data.settings).v) > DEFAULT_SETTINGS.v)
+    throw new Error(
+      "Sie stammen aus einer neueren Version von BlockForge AI. Bitte aktualisiere die App.",
+    );
   const seen = new Set<string>();
   const projects = records(data.projects).flatMap((raw) => {
     const project = cleanProject(raw, keepTrust);
@@ -114,6 +125,18 @@ export function parseBackup(json: string): Db {
   return normalizeDb(data);
 }
 
+/** JSON je Objekt. Projekte und Stände sind unveränderlich, nur geänderte werden neu umgewandelt. */
+type JsonCache = WeakMap<object, string>;
+const snapshotJson: JsonCache = new WeakMap();
+/** Hängt davon ab, welche Chat-Inhalte gespeichert werden. */
+let projectJson: { mode: string; cache: JsonCache } = { mode: "", cache: new WeakMap() };
+
+function cached(cache: JsonCache, value: object, build: () => string): string {
+  const json = cache.get(value) ?? build();
+  cache.set(value, json);
+  return json;
+}
+
 /** Entfernt, was laut Einstellungen nicht gespeichert werden soll. */
 export function serializeDb({ settings, projects, current }: Db): string {
   const strip = (chat: ChatMessage[]) => {
@@ -121,9 +144,13 @@ export function serializeDb({ settings, projects, current }: Db): string {
     if (settings.saveThumbs) return chat;
     return chat.map((m) => ({ ...m, atts: m.atts.map((a) => ({ ...a, thumb: "" })) }));
   };
-  return JSON.stringify({
-    settings,
-    projects: projects.map((p) => ({ ...p, chat: strip(p.chat) })),
-    current,
-  });
+  const mode = `${settings.saveChat} ${settings.saveThumbs}`;
+  if (projectJson.mode !== mode) projectJson = { mode, cache: new WeakMap() };
+  const toJson = ({ chat, history, ...rest }: Project) => {
+    const stands = history.map((h) => cached(snapshotJson, h, () => JSON.stringify(h)));
+    const head = JSON.stringify({ ...rest, chat: strip(chat) });
+    return `${head.slice(0, -1)},"history":[${stands.join()}]}`;
+  };
+  const list = projects.map((p) => cached(projectJson.cache, p, () => toJson(p)));
+  return `{"settings":${JSON.stringify(settings)},"projects":[${list.join()}],"current":${JSON.stringify(current)}}`;
 }

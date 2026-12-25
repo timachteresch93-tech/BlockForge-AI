@@ -44,7 +44,7 @@ pub fn run() {
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
-                app::request_close(window.app_handle());
+                app::save_and_close(window.app_handle());
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -54,6 +54,7 @@ pub fn run() {
             commands::save_file,
             commands::wipe,
             commands::set_close_guard,
+            commands::saved_before_close,
             commands::build_project,
             commands::cancel_build,
             commands::open_output_folder,

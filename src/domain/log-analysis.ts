@@ -8,7 +8,7 @@ type Rule = [pattern: RegExp, title: string, help: (match: RegExpMatchArray) => 
 
 const RULES: Rule[] = [
   [
-    /class file version (\d+)|UnsupportedClassVersionError/,
+    /(?:UnsupportedClassVersionError[^\n]*?)?class file version (\d+)|UnsupportedClassVersionError/,
     "Falsche Java-Version",
     (m) =>
       `Das Plugin wurde für ein neueres Java gebaut${m[1] ? ` (Java ${Number(m[1]) - 44})` : ""}, als der Server nutzt. Aktualisiere Java auf dem Server oder baue für eine ältere Version.`,
@@ -20,9 +20,14 @@ const RULES: Rule[] = [
       `Der Eintrag „main: ${m[1]}“ passt zu keiner Klasse. Package, Klassenname und plugin.yml müssen übereinstimmen.`,
   ],
   [
-    /(?:Unknown\/missing dependency plugins|UnknownDependencyException)[:\s]*(.*)/,
+    /(?:UnknownDependencyException: )?(?:Unknown\/missing dependency plugins:? \[?|Unknown dependency )([\w, -]+)|UnknownDependencyException/,
     "Abhängigkeit fehlt",
-    (m) => `Installiere das fehlende Plugin auf dem Server: ${m[1] || "siehe Log"}`,
+    (m) => `Installiere das fehlende Plugin auf dem Server: ${m[1]?.trim() || "siehe Log"}`,
+  ],
+  [
+    /requires [^\n]*? of (?:mod )?'?([\w -]+?)'?(?: \([\w-]+\))?, which is missing/,
+    "Mod fehlt",
+    (m) => `Installiere die fehlende Mod auf dem Server: ${m[1]}`,
   ],
   [
     /Cannot invoke "org\.bukkit\.command\.PluginCommand\.setExecutor/,
@@ -87,7 +92,7 @@ const RULES: Rule[] = [
     () => "Nutze Iterator.remove() oder eine Kopie der Liste.",
   ],
   [
-    /(?:Asynchronous|async).{0,40}(?:command|entity|chunk|block)|IllegalStateException: Asynchronous/i,
+    /IllegalStateException: Asynchronous|Asynchronous [^\n]{1,60}!|failed main thread check/,
     "Aufruf im falschen Thread",
     () => "Bukkit-Aufrufe müssen in den Server-Thread. Nutze den Scheduler.",
   ],

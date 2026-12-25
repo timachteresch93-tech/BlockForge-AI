@@ -27,7 +27,7 @@ export function SoftwarePicker({
       label="Software"
       defaultValue={value}
       filter={matches}
-      className="h-auto border bg-card shadow-xs"
+      className="h-auto border bg-card shadow-xs has-[input:focus-visible]:border-ring has-[input:focus-visible]:ring-3 has-[input:focus-visible]:ring-ring/50"
     >
       <CommandInput placeholder="Software suchen, zum Beispiel Fabric oder Proxy" />
       <CommandList className="mt-1 h-[calc(100svh-24rem)] max-h-none min-h-72 [scrollbar-width:thin]">

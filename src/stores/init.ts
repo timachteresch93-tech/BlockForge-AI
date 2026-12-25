@@ -1,6 +1,6 @@
 import { host, inApp } from "@/lib/host";
 import { connectAi, handleEngineState, unloadModel, useAi } from "./ai";
-import { flush, loadState, usePersistence } from "./persistence";
+import { flush, hasSaveProblem, loadState, usePersistence } from "./persistence";
 import { getCurrentProject, useProjects } from "./projects";
 import { useRun } from "./run";
 import { handleServerLog, handleServerState, useServer } from "./server";
@@ -8,7 +8,7 @@ import { getSettings } from "./settings";
 
 /** Warum das Fenster nicht ohne Nachfrage schließen soll, null = nichts dagegen. */
 export function closeGuardReason(): string | null {
-  if (usePersistence.getState().state === "error")
+  if (hasSaveProblem(usePersistence.getState()))
     return "Deine letzten Änderungen konnten nicht gespeichert werden.";
   if (useRun.getState().active) return "Es läuft gerade noch ein Vorgang.";
   if (useAi.getState().setup) return "Die KI wird gerade eingerichtet.";
@@ -50,6 +50,7 @@ async function start() {
       if (state.state === "on" && !wasOn) void unloadModel();
     });
     watchCloseGuard();
+    host.onBeforeClose(flush);
   }
   // Die KI darf den Start der Oberfläche nicht aufhalten
   void connectAi();
