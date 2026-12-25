@@ -107,7 +107,7 @@ fn emitter(handle: AppHandle, closing: Arc<AtomicBool>) -> Emit {
 }
 
 /// Das Fenster soll schließen: Die Oberfläche speichert zuerst, dann geht es weiter.
-/// Hängt sie, wird trotzdem geschlossen.
+/// Dauert das zu lange oder hängt sie, entscheidet der Nutzer.
 pub fn save_and_close(handle: &AppHandle) {
     let app = handle.state::<App>();
     if app.saving.swap(true, Ordering::Relaxed) {
@@ -116,17 +116,23 @@ pub fn save_and_close(handle: &AppHandle) {
     let handle = handle.clone();
     tauri::async_runtime::spawn(async move {
         let app = handle.state::<App>();
+        // Vor dem Senden anlegen, damit die Antwort nicht verpasst wird
+        let saved = app.saved.notified();
         let _ = handle.emit("save-before-close", ());
-        let _ = tokio::time::timeout(Duration::from_secs(5), app.saved.notified()).await;
+        let in_time = tokio::time::timeout(Duration::from_secs(5), saved).await;
         app.saving.store(false, Ordering::Relaxed);
-        request_close(&handle);
+        let reason = match in_time {
+            Ok(()) => app.busy_reason(),
+            Err(_) => Some("Deine Änderungen werden noch gespeichert.".into()),
+        };
+        request_close(&handle, reason);
     });
 }
 
 /// Bei laufender Arbeit nachfragen, sonst sauber beenden.
-fn request_close(handle: &AppHandle) {
+fn request_close(handle: &AppHandle, reason: Option<String>) {
     let app = handle.state::<App>();
-    let Some(reason) = app.busy_reason() else {
+    let Some(reason) = reason else {
         return exit(handle);
     };
     if app.asking.swap(true, Ordering::Relaxed) {

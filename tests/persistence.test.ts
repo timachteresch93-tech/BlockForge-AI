@@ -25,6 +25,18 @@ beforeEach(async () => {
 });
 afterEach(resetHost);
 
+test("Beim Tippen ohne Autosave taucht nie wieder der alte Text auf", () => {
+  const { id } = createProject({ name: "Tippen", sw: "Paper", ver: "1.21.4" });
+  setSetting("autosave", false);
+  const seen: (string | undefined)[] = [];
+  const stop = useProjects.subscribe(() => seen.push(getProject(id)?.files["README.md"]));
+  editFile(id, "README.md", "A");
+  editFile(id, "README.md", "AB");
+  stop();
+  setSetting("autosave", true);
+  expect(seen).toEqual(["A", "AB"]);
+});
+
 /** Sicherung, wie sie Version 0.3 geschrieben hat */
 const OLD = {
   settings: {

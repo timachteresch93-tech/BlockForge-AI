@@ -99,7 +99,7 @@ export function normalizeDb(input: unknown, { keepTrust = false } = {}): Db {
   // Ältere Versionen würden unbekannte Projekte und Felder beim nächsten Speichern löschen
   if (Number(record(data.settings).v) > DEFAULT_SETTINGS.v)
     throw new Error(
-      "Sie stammen aus einer neueren Version von BlockForge AI. Bitte aktualisiere die App.",
+      "Die Daten stammen aus einer neueren Version von BlockForge AI. Bitte aktualisiere die App.",
     );
   const seen = new Set<string>();
   const projects = records(data.projects).flatMap((raw) => {

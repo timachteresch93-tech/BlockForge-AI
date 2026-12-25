@@ -70,6 +70,10 @@ export function FileTree({
   };
 
   const focusRow = (target?: TreeRow) => target && element(target.path)?.focus();
+  const rename = async (path: string) => {
+    const next = await askRenameFile(projectId, path);
+    if (next) setTimeout(() => element(next)?.focus());
+  };
   /** Danach steht der Fokus auf der Nachbarzeile, sonst ginge er mit der Zeile verloren. */
   const removeFile = async (row: TreeRow, neighbor: TreeRow | undefined) => {
     if (await askDeleteFile(projectId, row.path)) setTimeout(() => focusRow(neighbor));
@@ -94,7 +98,7 @@ export function FileTree({
           : focusRow(rows.slice(0, index).findLast((other) => other.depth < row.depth)),
       Enter: () => activate(row),
       " ": () => activate(row),
-      F2: () => !row.folder && void askRenameFile(projectId, row.path),
+      F2: () => !row.folder && void rename(row.path),
       Delete: () => {
         if (!row.folder) void removeFile(row, rows[index + 1] ?? rows[index - 1]);
       },
@@ -159,10 +163,7 @@ export function FileTree({
         </ContextMenuItem>
         {menuFile !== null && (
           <>
-            <ContextMenuItem
-              disabled={readOnly}
-              onSelect={() => void askRenameFile(projectId, menuFile)}
-            >
+            <ContextMenuItem disabled={readOnly} onSelect={() => void rename(menuFile)}>
               <PencilLine />
               Umbenennen
             </ContextMenuItem>

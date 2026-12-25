@@ -33,7 +33,8 @@ export const browserStorage: Storage = {
 };
 const storage: Storage = inApp ? { load: host.loadState, save: host.saveState } : browserStorage;
 
-const DELAY = 300;
+/** Große Datenmengen seltener schreiben, sonst stockt das Tippen. */
+const delay = () => (usePersistence.getState().bytes > 5_000_000 ? 1500 : 300);
 let timer: ReturnType<typeof setTimeout> | undefined;
 let dirty = false;
 let writing: Promise<boolean> | null = null;
@@ -109,7 +110,7 @@ function schedule() {
   dirty = true;
   if (!writing) usePersistence.setState({ state: "pending" });
   clearTimeout(timer);
-  timer = setTimeout(() => void flush(), DELAY);
+  timer = setTimeout(() => void flush(), delay());
 }
 
 useSettings.subscribe(schedule);

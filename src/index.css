@@ -47,7 +47,7 @@
 
 :root {
   --radius: 0.7rem;
-  --brand: oklch(0.52 0.13 163);
+  --brand: oklch(0.485 0.12 163);
   --background: oklch(0.985 0.002 250);
   --foreground: oklch(0.2 0.01 260);
   --card: oklch(1 0 0);
@@ -62,8 +62,8 @@
   --muted-foreground: oklch(0.5 0.014 260);
   --accent: oklch(0.945 0.006 255);
   --accent-foreground: var(--foreground);
-  --destructive: oklch(0.53 0.21 25);
-  --success: oklch(0.51 0.13 155);
+  --destructive: oklch(0.51 0.2 25);
+  --success: oklch(0.49 0.125 155);
   --warning: oklch(0.52 0.12 65);
   --border: oklch(0.905 0.006 255);
   --input: oklch(0.88 0.008 255);
@@ -99,9 +99,9 @@
 }
 
 /* Akzentfarben: data-accent wird aus den Einstellungen gesetzt */
-:root[data-accent="blau"] { --brand: oklch(0.56 0.19 259); }
-:root[data-accent="lila"] { --brand: oklch(0.56 0.22 300); }
-:root[data-accent="orange"] { --brand: oklch(0.55 0.16 45); }
+:root[data-accent="blau"] { --brand: oklch(0.51 0.19 259); }
+:root[data-accent="lila"] { --brand: oklch(0.53 0.22 300); }
+:root[data-accent="orange"] { --brand: oklch(0.52 0.15 45); }
 .dark[data-accent="blau"] { --brand: oklch(0.71 0.15 255); }
 .dark[data-accent="lila"] { --brand: oklch(0.74 0.16 303); }
 .dark[data-accent="orange"] { --brand: oklch(0.77 0.15 60); }

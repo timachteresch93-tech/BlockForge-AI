@@ -149,9 +149,12 @@ export function writeFiles(id: string, files: Files) {
 export function editFile(id: string, path: string, content: string) {
   const project = getProject(id);
   if (!project || project.files[path] === undefined || project.files[path] === content) return;
-  if (!getSettings().autosave)
-    useProjects.setState((s) => ({ unsaved: { [id]: project.files, ...s.unsaved } }));
-  patch(id, (p) => ({ files: { ...p.files, [path]: content }, updated: Date.now() }));
+  const edited = { ...project, files: { ...project.files, [path]: content }, updated: Date.now() };
+  // In einem Schritt: Ein Zwischenstand mit altem Text würde den Editor zurücksetzen
+  useProjects.setState((s) => ({
+    projects: s.projects.map((p) => (p.id === id ? edited : p)),
+    unsaved: getSettings().autosave ? s.unsaved : { [id]: project.files, ...s.unsaved },
+  }));
 }
 
 /** Übernimmt getippten Text in den gespeicherten Stand. */

@@ -159,13 +159,15 @@ export async function askNewFile(projectId: string, folder = ""): Promise<void> 
   });
 }
 
-export async function askRenameFile(projectId: string, path: string): Promise<void> {
-  if (!canEdit(projectId)) return;
-  await prompt({
+/** Liefert den neuen Pfad, null = abgebrochen. */
+export async function askRenameFile(projectId: string, path: string): Promise<string | null> {
+  if (!canEdit(projectId)) return null;
+  const input = await prompt({
     title: "Datei umbenennen",
     value: path,
     submit: (value) => (canEdit(projectId) ? renameFile(projectId, path, value) : null),
   });
+  return input && cleanPath(input);
 }
 
 export async function askDeleteFile(projectId: string, path: string): Promise<boolean> {

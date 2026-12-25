@@ -4,7 +4,7 @@ use std::path::Path;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use serde::{Deserialize, Serialize};
-use tauri::ipc::Channel;
+use tauri::ipc::{Channel, InvokeBody, Request};
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
@@ -77,9 +77,14 @@ pub async fn load_state(app: State<'_, App>) -> Result<Option<String>> {
 }
 
 #[tauri::command]
-pub async fn save_state(app: State<'_, App>, json: String) -> Result<()> {
+pub async fn save_state(app: State<'_, App>, request: Request<'_>) -> Result<()> {
+    let bytes = match request.body() {
+        InvokeBody::Raw(bytes) => bytes.clone(),
+        // Ersatzweg von Tauri, wenn der direkte Kanal gesperrt ist
+        InvokeBody::Json(list) => Vec::<u8>::deserialize(list).unwrap_or_default(),
+    };
     let storage = app.storage.clone();
-    blocking(move || storage.save(&json)).await
+    blocking(move || storage.save(&String::from_utf8(bytes).unwrap_or_default())).await
 }
 
 #[tauri::command]
@@ -127,7 +132,7 @@ pub fn set_close_guard(app: State<'_, App>, reason: Option<String>) {
 /// Antwort der Oberfläche auf `save-before-close`.
 #[tauri::command]
 pub fn saved_before_close(app: State<'_, App>) {
-    app.saved.notify_one();
+    app.saved.notify_waiters();
 }
 
 #[tauri::command]

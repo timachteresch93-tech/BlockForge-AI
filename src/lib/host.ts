@@ -88,7 +88,8 @@ export const host = {
   info: () => invoke<HostInfo>("host_info"),
 
   loadState: () => invoke<string | null>("load_state"),
-  saveState: (json: string) => invoke<void>("save_state", { json }),
+  /** Als Bytes, weil Tauri große Texte sonst noch einmal als JSON verpackt */
+  saveState: (json: string) => invoke<void>("save_state", new TextEncoder().encode(json)),
   /** Öffnet einen Speichern-Dialog. Liefert false, wenn abgebrochen wurde. */
   saveFile: (name: string, base64: string) => invoke<boolean>("save_file", { name, base64 }),
   /** Löscht Projekte und Testserver-Daten auf der Platte. KI und fertige JARs bleiben. */
