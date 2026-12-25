@@ -1,13 +1,22 @@
-import { useTheme } from "next-themes";
 import { useEffect } from "react";
 import { useSettings } from "@/stores/settings";
 
 /** Überträgt die Darstellungs-Einstellungen auf das Dokument. */
 export function useAppearance() {
-  const { setTheme } = useTheme();
   const { theme, accent, scale, motion, contrast } = useSettings();
 
-  useEffect(() => setTheme(theme), [setTheme, theme]);
+  useEffect(() => {
+    const system = window.matchMedia("(prefers-color-scheme: dark)");
+    const apply = () => {
+      const dark = theme === "dark" || (theme === "system" && system.matches);
+      document.documentElement.classList.toggle("dark", dark);
+      document.documentElement.style.colorScheme = dark ? "dark" : "light";
+    };
+    apply();
+    system.addEventListener("change", apply);
+    return () => system.removeEventListener("change", apply);
+  }, [theme]);
+
   useEffect(() => {
     const root = document.documentElement;
     root.dataset.accent = accent;

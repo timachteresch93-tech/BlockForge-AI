@@ -18,7 +18,7 @@ import { useAppearance } from "./use-appearance";
 
 export function AppShell() {
   const [searching, setSearching] = useState(false);
-  const toastSec = useSettings((s) => s.toastSec);
+  const { toastSec, theme } = useSettings();
   const path = useRouterState({ select: (s) => s.location.pathname });
   const unreadable = usePersistence((s) => s.state === "load-error");
   useAppearance();
@@ -40,7 +40,7 @@ export function AppShell() {
       </div>
       <CommandPalette open={searching} onOpenChange={setSearching} />
       <DialogHost />
-      <Toaster position="bottom-right" duration={toastSec * 1000} />
+      <Toaster theme={theme} position="bottom-right" duration={toastSec * 1000} />
     </SidebarProvider>
   );
 }
