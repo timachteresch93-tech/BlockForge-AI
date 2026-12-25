@@ -23,6 +23,9 @@ const patch = (projectId: string, change: (draft: Draft) => Partial<Draft>) =>
   });
 
 export const setDraftText = (projectId: string, text: string) => patch(projectId, () => ({ text }));
+/** Hängt Text an, damit schon Getipptes nicht verloren geht. */
+export const appendDraftText = (projectId: string, text: string) =>
+  patch(projectId, (d) => ({ text: d.text.trim() ? `${d.text.trimEnd()}\n\n${text}` : text }));
 export const clearDraft = (projectId: string) => patch(projectId, () => EMPTY_DRAFT);
 export const removeAttachment = (projectId: string, id: string) =>
   patch(projectId, (d) => ({ attachments: d.attachments.filter((a) => a.id !== id) }));
@@ -33,7 +36,9 @@ export const addTextAttachment = (projectId: string, name: string, content: stri
 
 /** Verkleinert ein Bild für Vorschau und KI. Transparenz wird weiß. */
 async function shrinkImage(file: File): Promise<{ thumb: string; data: string }> {
-  const bitmap = await createImageBitmap(file);
+  const bitmap = await createImageBitmap(file).catch(() => {
+    throw new Error("Bild nicht lesbar");
+  });
   const render = (max: number) => {
     const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
     const canvas = document.createElement("canvas");

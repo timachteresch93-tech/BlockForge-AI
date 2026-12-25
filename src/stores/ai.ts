@@ -73,7 +73,7 @@ export function useAiReady(): boolean {
 }
 
 export type AiStatus = { label: string; tone: "ready" | "busy" | "off" | "missing" };
-export function describeAi(ai: AiStore, { aiMode, model }: Settings): AiStatus {
+export function describeAi(ai: AiStore, { aiMode, model, engine }: Settings): AiStatus {
   if (ai.setup) {
     const pct = ai.setup.pct >= 0 ? ` • ${ai.setup.pct} %` : "";
     return { label: `KI wird eingerichtet${pct}`, tone: "busy" };
@@ -82,18 +82,29 @@ export function describeAi(ai: AiStore, { aiMode, model }: Settings): AiStatus {
   if (ai.reachable && hasModel(ai, model))
     return { label: `KI bereit • ${modelName(model)}`, tone: "ready" };
   if (ai.engine.state === "work") return { label: "KI startet", tone: "busy" };
+  if (engine === "eigen" && ai.engine.installed && ai.engine.state !== "on")
+    return { label: "KI läuft gerade nicht", tone: "missing" };
   return { label: "KI noch nicht eingerichtet", tone: "missing" };
 }
 
 // ---------------------------------------------------------------- Verbindung
 
-let lastCheck = 0;
+let latestCheck: Promise<boolean> | null = null;
 
 /** Prüft die Verbindung und lädt die Modell-Liste. Liefert true, wenn die KI bereit ist. */
-export async function checkAi(): Promise<boolean> {
-  const check = ++lastCheck;
+export function checkAi(): Promise<boolean> {
+  const check: Promise<boolean> = probe().then((result) => {
+    // Inzwischen kann die Quelle gewechselt haben, dann zählt nur die neuere Prüfung
+    if (latestCheck && latestCheck !== check) return latestCheck;
+    useAi.setState(result);
+    return isAiReady();
+  });
+  latestCheck = check;
+  return check;
+}
+
+async function probe(): Promise<Pick<AiStore, "reachable" | "message" | "models">> {
   const { engine } = useAi.getState();
-  let result: Pick<AiStore, "reachable" | "message" | "models">;
   try {
     if (!inApp) throw new Error("Die KI gibt es nur in der Windows-App.");
     if (usesBuiltin() && engine.state !== "on")
@@ -106,22 +117,19 @@ export async function checkAi(): Promise<boolean> {
     const missing = models.length
       ? `Das Modell ${modelName(model)} ist noch nicht geladen.`
       : "Es ist noch kein KI-Modell geladen.";
-    result = {
+    return {
       reachable: true,
       models,
       message: hasModel({ models }, model) ? "Verbunden" : missing,
     };
   } catch (error) {
     const external = inApp && !usesBuiltin();
-    result = {
+    return {
       reachable: false,
       models: [],
       message: external ? "Es wurde keine laufende KI gefunden." : toHostError(error).message,
     };
   }
-  // Inzwischen kann die Quelle gewechselt haben, dann zählt nur die neuere Prüfung
-  if (check === lastCheck) useAi.setState(result);
-  return isAiReady();
 }
 
 /** Prüfen auf Knopfdruck, mit Rückmeldung. */
@@ -186,6 +194,7 @@ export async function startEngine(): Promise<void> {
 export async function removeEngine(): Promise<void> {
   try {
     await host.removeAi();
+    setSetting("setupModel", "");
     useAi.setState({ engine: { state: "off", installed: false, text: "", pct: -1 } });
     toast.success("Die KI wurde entfernt");
   } catch (error) {
@@ -272,6 +281,8 @@ export async function setupAi(id: string): Promise<void> {
   if (setupError) return;
   const controller = new AbortController();
   setupController = controller;
+  hideBanner();
+  setSetting("setupModel", id);
   phase = { key: "", startedAt: 0, startPct: 0 };
   useAi.setState({ setup: { model: id, step: 1, text: "Wird vorbereitet", pct: -1, eta: "" } });
   let ready = false;
@@ -279,6 +290,7 @@ export async function setupAi(id: string): Promise<void> {
     await installModel(id, controller.signal);
     setSetting("model", id);
     setSetting("aiMode", "ollama");
+    setSetting("setupModel", "");
     ready = true;
   } catch (error) {
     if (isAbort(error))
@@ -321,6 +333,7 @@ export function setEngine(engine: Settings["engine"]) {
 
 /** Ohne KI weiterarbeiten, nur mit festen Vorlagen. */
 export function disableAi() {
+  if (!canChangeAi()) return;
   setSetting("aiMode", "demo");
   hideBanner();
 }
@@ -378,7 +391,8 @@ export async function streamChat(options: ChatOptions): Promise<string> {
           messages: options.messages,
           numCtx: CTX[profile],
           temperature: temp,
-          numPredict: options.numPredict,
+          // Obergrenze, falls sich die KI endlos wiederholt
+          numPredict: options.numPredict ?? CTX[profile] / 2,
         },
         (delta) => {
           answer += delta;

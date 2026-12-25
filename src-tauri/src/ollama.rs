@@ -189,8 +189,23 @@ fn unreadable() -> Error {
 fn error_text(value: &Value) -> Option<String> {
     match value.get("error")? {
         Value::Null => None,
-        Value::String(text) => Some(text.clone()),
-        other => Some(other.to_string()),
+        Value::String(text) => Some(explain(text)),
+        other => Some(explain(&other.to_string())),
+    }
+}
+
+/// Ollama meldet Fehler nur auf Englisch.
+fn explain(error: &str) -> String {
+    let lower = error.to_lowercase();
+    let has = |part: &str| lower.contains(part);
+    if has("context length") || has("context window") {
+        "Die Anfrage ist zu lang für die KI. Kürze sie oder nimm das Profil „Stark“.".into()
+    } else if has("unexpectedly stopped") || has("terminated") || has("out of memory") {
+        "Die KI ist abgestürzt, meist weil der Speicher nicht reicht. Schließe andere Programme oder nimm eine kleinere KI.".into()
+    } else if has("requires more system memory") {
+        "Für dieses Modell reicht der Arbeitsspeicher nicht. Schließe andere Programme oder nimm eine kleinere KI.".into()
+    } else {
+        format!("Die KI meldet einen Fehler: {error}")
     }
 }
 
@@ -470,14 +485,19 @@ mod tests {
             "{\"message\":{\"content\":\"A\"}}\n{\"error\":\"zu wenig Speicher\"}",
         ))
         .await;
-        assert_eq!(result.unwrap_err().message, "zu wenig Speicher");
+        assert_eq!(
+            result.unwrap_err().message,
+            "Die KI meldet einen Fehler: zu wenig Speicher"
+        );
         assert_eq!(text, "A");
 
         let (result, _) = run(Reply::raw(
             "HTTP/1.1 404 Not Found\r\nContent-Length: 27\r\n\r\n{\"error\":\"model not found\"}",
         ))
         .await;
-        assert_eq!(result.unwrap_err().message, "model not found");
+        assert!(result.unwrap_err().message.ends_with("model not found"));
+        assert!(explain("the prompt is longer than the context length").contains("zu lang"));
+        assert!(explain("model runner has unexpectedly stopped").contains("abgestürzt"));
 
         // abgeschnittene Antwort
         let (result, _) = run(Reply::ok("{\"message\":{\"content\":\"A\"}}\n")).await;

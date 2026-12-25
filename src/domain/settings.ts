@@ -34,6 +34,8 @@ export type Settings = {
   engine: "eigen" | "extern";
   url: string;
   model: string;
+  /** Modell, dessen Einrichtung angefangen, aber nicht fertig ist. Sonst leer. */
+  setupModel: string;
   profile: Profile;
   temp: number;
   selfReview: boolean;
@@ -80,6 +82,7 @@ export const DEFAULT_SETTINGS: Settings = {
   engine: "eigen",
   url: "http://127.0.0.1:11434",
   model: DEFAULT_MODEL,
+  setupModel: "",
   profile: "ausgewogen",
   temp: 0.2,
   selfReview: true,

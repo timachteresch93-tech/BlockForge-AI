@@ -1,10 +1,11 @@
 import { beforeEach, expect, test } from "bun:test";
 import type { AiChatRequest } from "@/lib/host";
-import { cancelSetup, connectAi, setupAi, useAi } from "@/stores/ai";
+import { cancelSetup, connectAi, handleEngineState, setupAi, useAi } from "@/stores/ai";
+import { getBanner, hideBanner } from "@/stores/banner";
 import { getDraft, setDraftText } from "@/stores/composer";
 import { useDialogs } from "@/stores/dialogs";
 import { buildCurrentProject } from "@/stores/flows/build";
-import { requestFeature, sendMessage } from "@/stores/flows/chat";
+import { attachLog, requestFeature, sendMessage } from "@/stores/flows/chat";
 import { askDeleteProject, startFromIdea, startTemplate } from "@/stores/flows/project";
 import { testPlugin } from "@/stores/flows/test-server";
 import { wipeData } from "@/stores/persistence";
@@ -243,6 +244,52 @@ test("Korrekturschleife endet nach maxFix Versuchen", async () => {
   expect(view().consoleState).toBe("error");
 });
 
+test("Korrekturschleife versucht es weiter, wenn die KI nichts ändert", async () => {
+  const { id } = project();
+  setSetting("maxFix", 3);
+  setSetting("selfReview", false);
+  const same = FIX("build.gradle", getProject(id)?.files["build.gradle"] ?? "");
+  const requests = answers(same, FIX("a.txt", "neu"), same);
+  let builds = 0;
+  fake.build = async () => {
+    builds++;
+    emitBuildLog("e: Fehler", "err");
+    throw { cancelled: false, message: "kaputt" };
+  };
+  await buildCurrentProject();
+  expect(requests).toHaveLength(3);
+  expect(builds).toBe(2);
+  expect(getProject(id)?.chat.at(-1)?.text).toContain("konnte die Fehler nicht beheben");
+});
+
+test("Zu lange Nachricht wird nicht gesendet und bleibt stehen", async () => {
+  const { id } = project();
+  const requests = answers("ok");
+  const text = "x".repeat(54_000);
+  await send(id, text);
+  expect(requests).toEqual([]);
+  expect(getDraft(id).text).toBe(text);
+});
+
+test("Schon Getipptes bleibt bei Log und Schnellauswahl erhalten", async () => {
+  const { id } = project();
+  answers("ok");
+  setDraftText(id, "Mein Text");
+  attachLog(id, "log");
+  expect(getDraft(id).text).toStartWith("Mein Text\n\nFinde");
+  await requestFeature("shop");
+  expect(getDraft(id).text).toStartWith("Mein Text");
+});
+
+test("Doppelte Startmeldung der KI löst keinen falschen Hinweis aus", async () => {
+  hideBanner();
+  const engine = { state: "on", installed: true, text: "", pct: -1 } as const;
+  useAi.setState({ engine: { ...engine, state: "off" }, reachable: false, models: [] });
+  await Promise.all([handleEngineState(engine), handleEngineState(engine)]);
+  expect(getBanner()).toBeNull();
+  expect(useAi.getState().reachable).toBe(true);
+});
+
 test("Strukturfehler stoppen den Build, wenn die Autokorrektur aus ist", async () => {
   const { id } = project();
   setSetting("autoFix", false);
@@ -320,12 +367,14 @@ test("KI-Einrichtung in drei Schritten, anhalten und fortsetzen", async () => {
   cancelSetup();
   await first;
   expect(useAi.getState()).toMatchObject({ setup: null, setupError: "" });
+  expect(getSettings().setupModel).toBe(model);
 
   fake.pullModel = async () => {
     fake.aiModels = async () => [...models, { name: model, size: 1 }];
   };
   await setupAi(model);
   expect(getSettings().model).toBe(model);
+  expect(getSettings().setupModel).toBe("");
   expect(useAi.getState().reachable).toBe(true);
 });
 

@@ -145,7 +145,12 @@ export type PromptInput = {
 // Etwa 3 bis 3,5 Zeichen je Token. 2 Zeichen je Token lassen rund ein Drittel für die Antwort frei.
 const CHARS_PER_TOKEN = 2;
 const HISTORY_SHARE = 0.2;
+const TASK_SHARE = 0.3;
 const ATTACHMENT_SHARE = 0.45;
+
+/** Längste Nachricht in Zeichen, die neben Projekt und Verlauf noch ins Gedächtnis passt. */
+export const maxTaskLength = (profile: Profile) =>
+  Math.floor(CTX[profile] * CHARS_PER_TOKEN * TASK_SHARE);
 
 function pickHistory(history: ChatMessage[], budget: number): AiMessage[] {
   const picked: AiMessage[] = [];

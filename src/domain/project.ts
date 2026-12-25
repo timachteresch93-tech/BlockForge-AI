@@ -58,7 +58,15 @@ export function contentToBytes(content: string): Uint8Array {
   return Uint8Array.from(atob(content.slice(BASE64.length)), (c) => c.charCodeAt(0));
 }
 
+/** UTF-16 erkennt man an den ersten zwei Bytes, die Windows PowerShell speichert Logs so. */
+function decodeUtf16(bytes: Uint8Array): string | null {
+  const encoding = { "255,254": "utf-16le", "254,255": "utf-16be" }[bytes.subarray(0, 2).join()];
+  return encoding ? new TextDecoder(encoding).decode(bytes) : null;
+}
+
 export function bytesToContent(path: string, bytes: Uint8Array): string {
+  const utf16 = isImagePath(path) ? null : decodeUtf16(bytes);
+  if (utf16 !== null && !utf16.includes("\0") && !isBinary(utf16)) return utf16;
   if (!isImagePath(path) && !bytes.subarray(0, 8000).includes(0)) {
     try {
       const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);

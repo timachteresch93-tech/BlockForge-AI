@@ -328,3 +328,9 @@ test("Logauswertung nennt Ursachen genau", () => {
     "fabric-api",
   );
 });
+
+test("UTF-16-Text aus der Windows PowerShell wird gelesen", () => {
+  const utf16 = Uint8Array.from([0xff, 0xfe, ...new Uint8Array(new Uint16Array([72, 228]).buffer)]);
+  expect(bytesToContent("log.txt", utf16)).toBe("Hä");
+  expect(bytesToContent("a.bin", Uint8Array.from([0xff, 0xfe, 0, 0]))).toStartWith("base64:");
+});

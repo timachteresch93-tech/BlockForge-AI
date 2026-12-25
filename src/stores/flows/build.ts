@@ -190,7 +190,8 @@ async function buildOnce(run: Run): Promise<Attempt> {
 
 /** Kompiliert und lässt die KI Compilerfehler beheben, höchstens so oft wie eingestellt. */
 async function compile(run: Run): Promise<boolean> {
-  for (let attempt = 0; ; attempt++) {
+  let attempt = 0;
+  while (true) {
     run.steps({ build: "active" });
     run.view({ consoleState: "building" });
     const outcome = await buildOnce(run);
@@ -212,7 +213,11 @@ async function compile(run: Run): Promise<boolean> {
     run.steps({ build: "error" });
     run.view({ consoleState: "error" });
     setDebugLog(outcome.log);
-    if (await fixWithAi(run, outcome.log, attempt)) continue;
+    const next = await fixWithAi(run, outcome.log, attempt);
+    if (next !== null) {
+      attempt = next;
+      continue;
+    }
     // Die KI-Runde hat eigene Schritte gesetzt, am Ende zählt der fehlgeschlagene Build
     run.steps({ build: "error" });
     showBanner({
@@ -225,16 +230,28 @@ async function compile(run: Run): Promise<boolean> {
   }
 }
 
-/** true, wenn die KI etwas geändert hat und sich ein neuer Versuch lohnt. */
-async function fixWithAi(run: Run, log: string, attempt: number): Promise<boolean> {
+/**
+ * Lässt die KI Compilerfehler beheben. Liefert die Nummer des Versuchs, sobald sie etwas geändert
+ * hat und sich ein neuer Build lohnt, sonst null.
+ */
+async function fixWithAi(run: Run, log: string, done: number): Promise<number | null> {
   const { aiMode, maxFix } = getSettings();
-  if (aiMode !== "ollama" || !isAiReady() || attempt >= maxFix || !isCompileError(log))
-    return false;
-  const text = `Der Compiler meldet Fehler (Versuch ${attempt + 1} von ${maxFix}). Behebe sie.`;
-  addMessage(run.projectId, { role: "user", text });
-  return runAiEdit(run, text, [
-    { id: "compiler", name: "compiler.log", type: "text", content: log },
-  ]);
+  if (aiMode !== "ollama" || !isAiReady() || !maxFix || !isCompileError(log)) return null;
+  for (let attempt = done + 1; attempt <= maxFix; attempt++) {
+    const unchanged =
+      attempt > done + 1 ? " Deine letzte Antwort hat am Code nichts geändert." : "";
+    const text = `Der Compiler meldet Fehler (Versuch ${attempt} von ${maxFix}).${unchanged} Behebe sie.`;
+    addMessage(run.projectId, { role: "user", text });
+    const changed = await runAiEdit(run, text, [
+      { id: "compiler", name: "compiler.log", type: "text", content: log },
+    ]);
+    if (changed) return attempt;
+  }
+  addMessage(run.projectId, {
+    role: "ai",
+    text: "Die KI konnte die Fehler nicht beheben, das Projekt lässt sich noch nicht bauen. Beschreibe das Problem genauer, nimm eine stärkere KI oder stelle im Verlauf einen früheren Stand wieder her.",
+  });
+  return null;
 }
 
 /** Öffnet den Ordner mit der JAR oder speichert das ZIP. */

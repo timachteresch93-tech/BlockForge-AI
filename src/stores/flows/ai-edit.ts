@@ -10,7 +10,14 @@ import { modelName } from "@/domain/models";
 import { type Attachment, changedFiles, type Files, findPath, sameFiles } from "@/domain/project";
 import { streamChat } from "../ai";
 import { showBanner } from "../banner";
-import { addMessage, addSnapshot, selectFile, useProjects, writeFiles } from "../projects";
+import {
+  addMessage,
+  addSnapshot,
+  getProject,
+  selectFile,
+  useProjects,
+  writeFiles,
+} from "../projects";
 import type { Run } from "../run";
 import { getSettings } from "../settings";
 
@@ -92,15 +99,17 @@ export async function runAiEdit(
     run.view({ live: { text: label, src } });
     const checkSpeed = createSpeedCheck();
     let partial = "";
-    let shownAt = 0;
+    let nextUpdate = 0;
     const onText = (answer: string) => {
       partial = answer;
       checkSpeed();
-      if (Date.now() - shownAt < STREAM_INTERVAL) return;
-      shownAt = Date.now();
+      const startedAt = Date.now();
+      if (startedAt < nextUpdate) return;
       const { text, writing } = streamState(answer);
       const progress = writing ? `\n\nSchreibe \`${writing.path}\`, Zeile ${writing.line}` : "";
       run.view({ live: { text: (text || label) + progress, src } });
+      // Sehr lange Antworten seltener auswerten, damit die Oberfläche bedienbar bleibt
+      nextUpdate = Date.now() + Math.max(STREAM_INTERVAL, 10 * (Date.now() - startedAt));
     };
 
     let answer: string;
@@ -129,22 +138,28 @@ export async function runAiEdit(
     run.steps({ code: "skip", review: "skip" });
     return false;
   }
-  run.steps({ code: "done", review: "active" });
-  if (selfReview) await ask("Prüfe den Code …", REVIEW_PROMPT);
+  const saveResult = () => addSnapshot(run.projectId, `KI: ${(task || "Anhänge").slice(0, 60)}`);
+  let errors: ReturnType<typeof projectErrors>;
+  try {
+    run.steps({ code: "done", review: "active" });
+    if (selfReview) await ask("Prüfe den Code …", REVIEW_PROMPT);
 
-  let errors = projectErrors(run);
-  for (let attempt = 1; errors.length && attempt <= maxFix; attempt++) {
-    run.steps({ review: "error", fix: "active" });
-    const list = errors.map((e) => `- ${e.file}: ${e.msg}`).join("\n");
-    await ask(
-      `Behebe Fehler, Versuch ${attempt} …`,
-      `Die automatische Prüfung meldet diese Fehler. Behebe sie:\n${list}`,
-    );
     errors = projectErrors(run);
+    for (let attempt = 1; errors.length && attempt <= maxFix; attempt++) {
+      run.steps({ review: "error", fix: "active" });
+      const list = errors.map((e) => `- ${e.file}: ${e.msg}`).join("\n");
+      await ask(
+        `Behebe Fehler, Versuch ${attempt} …`,
+        `Die automatische Prüfung meldet diese Fehler. Behebe sie:\n${list}`,
+      );
+      errors = projectErrors(run);
+    }
+  } finally {
+    // Auch nach „Stoppen“ sollen die schon übernommenen Dateien im Verlauf stehen
+    if (getProject(run.projectId)) saveResult();
   }
 
   const { files } = run.project();
-  addSnapshot(run.projectId, `KI: ${(task || "Anhänge").slice(0, 60)}`);
   showChangedFile(run.projectId, start.files, files);
   run.steps({
     review: errors.length ? "error" : "done",
