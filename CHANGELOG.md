@@ -4,6 +4,8 @@ Einträge in einfacher Sprache für Nutzer. Beim Release wandern sie unter die n
 
 ## Unveröffentlicht
 
+## 0.6.0 (25.12.2026)
+
 - Die App ist komplett neu gebaut: moderner, schneller und mit eigenem Installationsprogramm
 - BlockForge AI aktualisiert sich ab jetzt selbst
 - Neue Oberfläche mit hellem und dunklem Design
