@@ -2,6 +2,8 @@
 
 Stand: 25. Dezember 2026. Das ist ein Konzept, es ist noch nichts davon umgesetzt. Preise und Bedingungen wurden an diesem Tag auf den offiziellen Seiten nachgelesen. Der rechtliche Teil ist eine Einschätzung und keine Rechtsberatung.
 
+> **Nachtrag vom 25. Dezember 2026:** Claude ist inzwischen eingebaut, aber anders als unten vorgeschlagen. Auf Wunsch des Entwicklers bekommt Claude Werkzeuge: Es kann bauen, den Testserver und Minecraft bedienen, Befehle ausführen und Dateien auf dem PC ändern. Punkt 3 der Empfehlung und Abschnitt 2.5 gelten deshalb nicht mehr. Statt eigener Aufrufe in Rust arbeitet das AI SDK in der Oberfläche, Rust ergänzt nur den Schlüssel und führt die Werkzeuge aus. Vor Befehlen und Zugriffen außerhalb des Projekts fragt die App, solange der Nutzer das nicht abschaltet. Der rechtliche Teil und die offenen Fragen an Anthropic gelten weiter und sollten vor einem Release geklärt sein.
+
 ## 1. Empfehlung
 
 **Ja, BlockForge AI kann ganz ohne die lokale KI arbeiten.** Empfohlen wird:

@@ -146,12 +146,12 @@ impl Drop for RequestGuard<'_> {
 
 /// Zerlegt einen Strom in JSON-Zeilen, auch wenn die Datenpakete mitten im Zeichen enden.
 #[derive(Default)]
-struct Ndjson {
+pub struct Ndjson {
     buffer: Vec<u8>,
 }
 
 impl Ndjson {
-    fn push(&mut self, chunk: &[u8]) -> Result<Vec<Value>> {
+    pub fn push(&mut self, chunk: &[u8]) -> Result<Vec<Value>> {
         let searched = self.buffer.len();
         self.buffer.extend_from_slice(chunk);
         let Some(end) = self.buffer[searched..].iter().rposition(|b| *b == b'\n') else {

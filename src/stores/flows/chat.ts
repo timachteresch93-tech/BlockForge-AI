@@ -1,5 +1,6 @@
 import { toast } from "sonner";
 import { maxTaskLength } from "@/domain/ai-protocol";
+import { usesClaude } from "@/domain/claude";
 import { uid } from "@/domain/format";
 import type { Attachment } from "@/domain/project";
 import { FEATURES, type FeatureId } from "@/domain/templates";
@@ -13,18 +14,23 @@ import { getSettings } from "../settings";
 import { runAiEdit } from "./ai-edit";
 import { runTemplateEdit } from "./template-edit";
 
+const CLAUDE_TASK_LENGTH = 100_000;
+
 /** Ohne bereite KI bleibt der Text stehen und der Nutzer erfährt, was zu tun ist. */
 function aiAvailable(projectId: string): boolean {
   if (isAiReady()) return true;
-  const { setup, engine } = useAi.getState();
-  if (setup || engine.state === "work")
+  const { setup, engine, message } = useAi.getState();
+  const claude = usesClaude(getSettings());
+  if (!claude && (setup || engine.state === "work"))
     toast.info(
       "Die KI wird gerade vorbereitet. Dein Text bleibt stehen, sende ihn gleich noch einmal.",
     );
   else
     showBanner({
       type: "warn",
-      text: "Dafür brauchst du die KI. Sie ist mit einem Klick eingerichtet, dein Text bleibt stehen.",
+      text: claude
+        ? `${message} Dein Text bleibt stehen.`
+        : "Dafür brauchst du die KI. Sie ist mit einem Klick eingerichtet, dein Text bleibt stehen.",
       action: { id: "setup", label: "KI einrichten" },
       projectId,
     });
@@ -49,7 +55,7 @@ function canSend(projectId: string, text: string): boolean {
   }
   const { aiMode, profile } = getSettings();
   if (aiMode !== "ollama") return true;
-  const max = maxTaskLength(profile);
+  const max = usesClaude(getSettings()) ? CLAUDE_TASK_LENGTH : maxTaskLength(profile);
   if (text.length > max) {
     toast.error(
       `Deine Nachricht ist zu lang für die KI, möglich sind ${max.toLocaleString("de-DE")} Zeichen.`,

@@ -1,15 +1,53 @@
-import { type ReactNode, useId, useState } from "react";
+import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import { checkSetting } from "@/domain/settings";
-import { setEngine, testAi, useAi } from "@/stores/ai";
+import { checkSetting, type Settings } from "@/domain/settings";
+import { disableAi, setEngine, testAi, useAi } from "@/stores/ai";
 import { getSettings, setSetting, useSettings } from "@/stores/settings";
-import { Row, Section, SelectControl } from "./rows";
+import { Row, SelectControl } from "./rows";
 import { useDraft } from "./use-draft";
 
-function AddressRow() {
+const SOURCES: { value: Settings["engine"] | "demo"; label: string }[] = [
+  { value: "claude-api", label: "Claude mit API-Schlüssel" },
+  { value: "claude-cli", label: "Claude Code auf diesem PC" },
+  { value: "eigen", label: "Lokale KI" },
+  { value: "extern", label: "Eigenes Ollama" },
+  { value: "demo", label: "Aus, nur Vorlagen" },
+];
+
+const HINTS: Record<(typeof SOURCES)[number]["value"], string> = {
+  "claude-api": "Arbeitet im Internet und kostet nach Verbrauch. Kann auch Minecraft bedienen.",
+  "claude-cli": "Nutzt das Programm Claude Code mit deiner eigenen Anmeldung.",
+  eigen: "Läuft kostenlos auf deinem PC und braucht eine gute Grafikkarte.",
+  extern: "Nur wählen, wenn du Ollama schon selbst betreibst.",
+  demo: "Ohne KI kannst du nur feste Vorlagen einbauen.",
+};
+
+/** Woher die KI kommt. */
+export function SourceRow() {
+  const id = useId();
+  const value = useSettings((s) => (s.aiMode === "demo" ? "demo" : s.engine));
+  const change = (next: string) => {
+    const source = SOURCES.find((s) => s.value === next)?.value;
+    if (source === "demo") disableAi();
+    else if (source) void setEngine(source);
+  };
+  return (
+    <Row label="KI" description={HINTS[value]} htmlFor={id}>
+      <SelectControl
+        id={id}
+        value={value}
+        options={SOURCES}
+        onChange={change}
+        className="min-w-60"
+      />
+    </Row>
+  );
+}
+
+/** Adresse eines selbst betriebenen Ollama. */
+export function AddressRow() {
   const id = useId();
   const [checking, setChecking] = useState(false);
   const stored = useSettings((s) => s.url);
@@ -40,37 +78,5 @@ function AddressRow() {
         </Button>
       </div>
     </Row>
-  );
-}
-
-/** Eingebaute KI oder ein selbst betriebenes Ollama. */
-export function AiSource({ trigger }: { trigger: ReactNode }) {
-  const id = useId();
-  const engine = useSettings((s) => s.engine);
-  return (
-    <Collapsible defaultOpen={engine === "extern"}>
-      <CollapsibleTrigger asChild>{trigger}</CollapsibleTrigger>
-      <CollapsibleContent className="pt-2">
-        <Section>
-          <Row
-            label="Quelle der KI"
-            description="Ein eigenes Ollama nur wählen, wenn du es schon selbst betreibst."
-            htmlFor={id}
-          >
-            <SelectControl
-              id={id}
-              value={engine}
-              options={[
-                { value: "eigen", label: "In BlockForge eingebaut" },
-                { value: "extern", label: "Eigenes Ollama" },
-              ]}
-              onChange={(value) => setEngine(value === "extern" ? "extern" : "eigen")}
-              className="min-w-56"
-            />
-          </Row>
-          {engine === "extern" && <AddressRow />}
-        </Section>
-      </CollapsibleContent>
-    </Collapsible>
   );
 }

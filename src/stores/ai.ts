@@ -1,6 +1,8 @@
 import { toast } from "sonner";
 import { create } from "zustand";
 import { CTX } from "@/domain/ai-protocol";
+import { isClaudeEngine } from "@/domain/claude";
+import { claudeName } from "@/domain/claude-models";
 import { formatEta, formatGb, formatSize, GIB, uid } from "@/domain/format";
 import { findModel, modelName, neededDiskGb } from "@/domain/models";
 import type { Settings } from "@/domain/settings";
@@ -9,6 +11,7 @@ import {
   type AiMessage,
   type AiModel,
   type AiTarget,
+  type CliStatus,
   type HostInfo,
   host,
   inApp,
@@ -16,6 +19,7 @@ import {
 } from "@/lib/host";
 import { abortError, cancellable, isAbort, sleep } from "./abort";
 import { hideBanner, showBanner } from "./banner";
+import { confirm } from "./dialogs";
 import { BUSY_MESSAGE, isRunning } from "./run";
 import { getSettings, setSetting, useSettings } from "./settings";
 
@@ -42,6 +46,10 @@ export type AiStore = {
   models: AiModel[];
   setup: SetupJob | null;
   setupError: string;
+  /** Liegt ein API-Schlüssel für Claude in Windows? */
+  hasClaudeKey: boolean;
+  /** Installiertes Claude Code, null solange nicht geprüft */
+  cli: CliStatus | null;
 };
 
 export const useAi = create<AiStore>()(() => ({
@@ -52,6 +60,8 @@ export const useAi = create<AiStore>()(() => ({
   models: [],
   setup: null,
   setupError: "",
+  hasClaudeKey: false,
+  cli: null,
 }));
 
 const usesBuiltin = () => getSettings().engine === "eigen";
@@ -62,23 +72,32 @@ const target = (): AiTarget => {
 const hasModel = ({ models }: Pick<AiStore, "models">, id: string) =>
   models.some((m) => m.name === id);
 
-/** Verbunden und das gewählte Modell ist geladen. */
-export const isAiReady = () => {
-  const ai = useAi.getState();
-  return ai.reachable && hasModel(ai, getSettings().model);
-};
+/** Verbunden und das gewählte Modell ist geladen. Bei Claude ist nichts zu laden. */
+const isReady = (
+  ai: Pick<AiStore, "reachable" | "models">,
+  { engine, model }: Pick<Settings, "engine" | "model">,
+) => ai.reachable && (isClaudeEngine(engine) || hasModel(ai, model));
+export const isAiReady = () => isReady(useAi.getState(), getSettings());
 export function useAiReady(): boolean {
+  const engine = useSettings((s) => s.engine);
   const model = useSettings((s) => s.model);
-  return useAi((s) => s.reachable && hasModel(s, model));
+  return useAi((s) => isReady(s, { engine, model }));
 }
 
 export type AiStatus = { label: string; tone: "ready" | "busy" | "off" | "missing" };
-export function describeAi(ai: AiStore, { aiMode, model, engine }: Settings): AiStatus {
+export function describeAi(
+  ai: AiStore,
+  { aiMode, model, engine, claudeModel }: Settings,
+): AiStatus {
   if (ai.setup) {
     const pct = ai.setup.pct >= 0 ? ` • ${ai.setup.pct} %` : "";
     return { label: `KI wird eingerichtet${pct}`, tone: "busy" };
   }
   if (aiMode === "demo") return { label: "Nur Vorlagen, ohne KI", tone: "off" };
+  if (isClaudeEngine(engine))
+    return ai.reachable
+      ? { label: `KI bereit • ${claudeName(claudeModel)}`, tone: "ready" }
+      : { label: "Claude noch nicht eingerichtet", tone: "missing" };
   if (ai.reachable && hasModel(ai, model))
     return { label: `KI bereit • ${modelName(model)}`, tone: "ready" };
   if (ai.engine.state === "work") return { label: "KI startet", tone: "busy" };
@@ -103,10 +122,34 @@ export function checkAi(): Promise<boolean> {
   return check;
 }
 
-async function probe(): Promise<Pick<AiStore, "reachable" | "message" | "models">> {
+type Connection = Pick<AiStore, "reachable" | "message" | "models">;
+
+async function probeClaude(): Promise<Connection> {
+  const result = (problem: string): Connection => ({
+    reachable: !problem,
+    models: [],
+    message: problem || "Verbunden",
+  });
+  const { engine, claudeConsent } = getSettings();
+  if (engine === "claude-api") {
+    const hasClaudeKey = await host.hasClaudeKey();
+    useAi.setState({ hasClaudeKey });
+    if (!hasClaudeKey) return result("Es ist noch kein API-Schlüssel gespeichert.");
+  } else {
+    const cli = await host.claudeCliStatus();
+    useAi.setState({ cli });
+    if (!cli.installed) return result("Claude Code ist noch nicht installiert.");
+    if (cli.outdated) return result("Dein Claude Code ist zu alt. Installiere es noch einmal.");
+    if (!cli.loggedIn) return result("Claude Code ist noch nicht angemeldet.");
+  }
+  return result(claudeConsent ? "" : "Claude braucht noch deine Zustimmung.");
+}
+
+async function probe(): Promise<Connection> {
   const { engine } = useAi.getState();
   try {
     if (!inApp) throw new Error("Die KI gibt es nur in der Windows-App.");
+    if (isClaudeEngine(getSettings().engine)) return await probeClaude();
     if (usesBuiltin() && engine.state !== "on")
       throw new Error(
         engine.state === "work" ? "Die KI startet gerade." : "Die KI ist noch nicht eingerichtet.",
@@ -123,7 +166,7 @@ async function probe(): Promise<Pick<AiStore, "reachable" | "message" | "models"
       message: hasModel({ models }, model) ? "Verbunden" : missing,
     };
   } catch (error) {
-    const external = inApp && !usesBuiltin();
+    const external = inApp && getSettings().engine === "extern";
     return {
       reachable: false,
       models: [],
@@ -327,8 +370,60 @@ export function activateModel(id: string) {
   void checkAi();
 }
 
-export function setEngine(engine: Settings["engine"]) {
-  if (engine !== getSettings().engine && canChangeAi()) setSetting("engine", engine);
+const askClaudeConsent = () =>
+  confirm({
+    title: "Claude benutzen?",
+    body: "Claude läuft nicht auf deinem PC, sondern bei Anthropic. Deine Nachrichten, Anhänge und Projektdateien, Bilder aus Minecraft und alles, was Claude mit seinen Werkzeugen liest, werden dorthin gesendet, auch in die USA. Das kann Geld kosten oder dein Claude-Abo belasten.\n\nMit der Zustimmung bestätigst du auch, dass du mindestens 18 Jahre alt bist. Das verlangt Anthropic.",
+    confirmLabel: "Verstanden, zustimmen",
+    link: { label: "Datenschutz bei Anthropic", url: "https://www.anthropic.com/legal/privacy" },
+  });
+
+/** Wechselt die Quelle der KI und schaltet sie ein. Claude braucht vorher eine Zustimmung. */
+export async function setEngine(engine: Settings["engine"]): Promise<void> {
+  if (!canChangeAi()) return;
+  if (isClaudeEngine(engine) && !getSettings().claudeConsent) {
+    if (!(await askClaudeConsent()) || !canChangeAi()) return;
+    setSetting("claudeConsent", true);
+  }
+  const same = engine === getSettings().engine;
+  setSetting("aiMode", "ollama");
+  setSetting("engine", engine);
+  hideBanner();
+  // Einen Wechsel der Quelle prüft schon das Abo auf die Einstellungen
+  if (same) await connectAi();
+}
+
+/** Prüft und speichert den API-Schlüssel. Liefert eine Fehlermeldung oder null. */
+export async function saveClaudeKey(key: string): Promise<string | null> {
+  try {
+    await host.saveClaudeKey(key);
+  } catch (error) {
+    return toHostError(error).message;
+  }
+  await checkAi();
+  toast.success("Der Schlüssel funktioniert und ist gespeichert");
+  return null;
+}
+
+export async function deleteClaudeKey(): Promise<void> {
+  if (!canChangeAi()) return;
+  try {
+    await host.deleteClaudeKey();
+    toast.success("Der Schlüssel wurde gelöscht");
+  } catch (error) {
+    toast.error(`Löschen fehlgeschlagen: ${toHostError(error).message}`);
+  }
+  await checkAi();
+}
+
+/** Öffnet das Fenster zum Installieren oder Anmelden und prüft nach der Rückkehr in die App. */
+export async function openClaudeWindow(step: "install" | "login"): Promise<void> {
+  try {
+    await (step === "install" ? host.installClaudeCli() : host.loginClaudeCli());
+    window.addEventListener("focus", () => void checkAi(), { once: true });
+  } catch (error) {
+    toast.error(toHostError(error).message);
+  }
 }
 
 /** Ohne KI weiterarbeiten, nur mit festen Vorlagen. */
@@ -350,7 +445,7 @@ export async function deleteModel(id: string): Promise<void> {
 
 /** Gibt den Grafikspeicher für Minecraft frei. */
 export async function unloadModel(): Promise<void> {
-  if (isAiReady() && !isRunning())
+  if (!isClaudeEngine(getSettings().engine) && isAiReady() && !isRunning())
     await host.unloadModel(target(), getSettings().model).catch(() => {});
 }
 

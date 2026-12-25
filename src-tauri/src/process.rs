@@ -2,6 +2,7 @@
 use std::ffi::OsStr;
 use std::path::Path;
 use std::process::Stdio;
+use std::sync::Arc;
 
 use tokio::io::{AsyncBufReadExt, AsyncRead, BufReader};
 use tokio::process::{Child, Command};
@@ -9,11 +10,13 @@ use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
 use windows_sys::Win32::System::JobObjects::{
-    AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+    AssignProcessToJobObject, CreateJobObjectW, IsProcessInJob, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
     JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
     SetInformationJobObject, TerminateJobObject,
 };
-use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
+use windows_sys::Win32::System::Threading::{
+    CREATE_NO_WINDOW, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
+};
 
 use crate::error::{Error, Result};
 use crate::events::{LogLine, LogPump};
@@ -65,6 +68,20 @@ impl Job {
         Ok(())
     }
 
+    fn contains(&self, pid: u32) -> bool {
+        let mut inside = 0;
+        // SAFETY: Das Prozess-Handle wird nur bei Erfolg benutzt und wieder geschlossen.
+        unsafe {
+            let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+            if process.is_null() {
+                return false;
+            }
+            IsProcessInJob(process, self.0, &raw mut inside);
+            CloseHandle(process);
+        }
+        inside != 0
+    }
+
     fn kill(&self) {
         // SAFETY: Das Handle ist gültig, solange `self` lebt.
         unsafe { TerminateJobObject(self.0, 1) };
@@ -80,10 +97,24 @@ impl Drop for Job {
 
 pub struct Process {
     pub child: Child,
-    job: Job,
+    job: Arc<Job>,
+}
+
+/// Zeigt, welche Prozesse zusammengehören.
+#[derive(Clone)]
+pub struct Group(Arc<Job>);
+
+impl Group {
+    pub fn contains(&self, pid: u32) -> bool {
+        self.0.contains(pid)
+    }
 }
 
 impl Process {
+    pub fn group(&self) -> Group {
+        Group(self.job.clone())
+    }
+
     /// Wartet auf das Ende und räumt danach übrig gebliebene Unterprozesse ab.
     pub async fn wait(&mut self) -> Result<i32> {
         let status = self.child.wait().await;
@@ -114,7 +145,7 @@ pub fn command(exe: impl AsRef<OsStr>, dir: &Path) -> Command {
 }
 
 pub fn spawn(command: &mut Command) -> Result<Process> {
-    let job = Job::new()?;
+    let job = Arc::new(Job::new()?);
     let mut child = command.spawn().map_err(|error| {
         let name = command.as_std().get_program().to_string_lossy().to_string();
         Error::new(format!("{name} konnte nicht gestartet werden: {error}"))
@@ -212,7 +243,7 @@ mod tests {
     use super::*;
     use crate::events::LogKind;
     use crate::task::lock;
-    use std::sync::{Arc, Mutex};
+    use std::sync::Mutex;
     use std::time::{Duration, Instant};
 
     async fn lines(input: &[u8]) -> Vec<String> {

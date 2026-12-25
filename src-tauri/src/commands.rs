@@ -8,13 +8,17 @@ use tauri::ipc::{Channel, InvokeBody, Request};
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
+use crate::agent::api::{self, Part};
+use crate::agent::cli::{self, CliRequest, CliStatus};
+use crate::agent::{Output, RunRequest, Workspace, definitions};
 use crate::app::App;
 use crate::builder::{BuildRequest, BuildResult};
 use crate::error::{Error, Result};
 use crate::events::AiEngineState;
 use crate::ollama::{self, AiMessage, AiModel, Chat, PullProgress};
-use crate::paths::relative;
+use crate::paths::{Files, relative};
 use crate::pc::{self, PcInfo};
+use crate::secrets;
 use crate::server::ServerRequest;
 use crate::task::{blocking, lock};
 
@@ -118,6 +122,8 @@ pub async fn save_file(handle: AppHandle, name: String, base64: String) -> Resul
 
 #[tauri::command]
 pub async fn wipe(app: State<'_, App>) -> Result<()> {
+    app.agent.wipe().await?;
+    secrets::delete(secrets::ANTHROPIC)?;
     app.builder.wipe().await?;
     app.server.wipe().await?;
     let storage = app.storage.clone();
@@ -196,6 +202,7 @@ pub async fn server_reset_world(app: State<'_, App>, id: String) -> Result<()> {
 /// Löscht Testserver und Arbeitskopie eines Projekts.
 #[tauri::command]
 pub async fn delete_project_data(app: State<'_, App>, id: String) -> Result<()> {
+    app.agent.delete(&id).await?;
     app.server.delete(&id).await?;
     app.builder.delete(&id).await
 }
@@ -273,4 +280,104 @@ pub async fn ai_chat(
 #[tauri::command]
 pub fn ai_cancel_request(app: State<'_, App>, request_id: String) {
     app.requests.cancel(&request_id);
+}
+
+// ------------------------------------------------------------------- Claude
+
+#[tauri::command]
+pub async fn claude_has_key() -> Result<bool> {
+    blocking(|| Ok(api::has_key())).await
+}
+
+/// Prüft und speichert den Schlüssel. Zurück an die Oberfläche geht er nie.
+#[tauri::command]
+pub async fn claude_save_key(key: String) -> Result<()> {
+    api::save_key(&key).await
+}
+
+#[tauri::command]
+pub async fn claude_delete_key() -> Result<()> {
+    blocking(|| secrets::delete(secrets::ANTHROPIC)).await
+}
+
+/// Anfrage des AI SDK. Kopfzeilen und Text kommen der Reihe nach über `on_part`.
+#[tauri::command]
+pub async fn claude_messages(
+    app: State<'_, App>,
+    request_id: String,
+    body: String,
+    beta: Option<String>,
+    on_part: Channel<Part>,
+) -> Result<()> {
+    let running = app.requests.begin(&request_id)?;
+    api::messages(body, beta, &running.cancel, |part| {
+        let _ = on_part.send(part);
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn claude_cli_status() -> Result<CliStatus> {
+    Ok(cli::status().await)
+}
+
+#[tauri::command]
+pub fn claude_cli_install() -> Result<()> {
+    cli::install()
+}
+
+#[tauri::command]
+pub fn claude_cli_login() -> Result<()> {
+    cli::login()
+}
+
+#[tauri::command]
+pub async fn claude_cli_chat(
+    app: State<'_, App>,
+    request: CliRequest,
+    on_event: Channel<serde_json::Value>,
+) -> Result<()> {
+    cli::chat(&app.agent, request, |event| {
+        let _ = on_event.send(event);
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn agent_begin(app: State<'_, App>, request: RunRequest) -> Result<Workspace> {
+    app.agent.begin(request).await
+}
+
+#[tauri::command]
+pub async fn agent_files(app: State<'_, App>) -> Result<Files> {
+    app.agent.files().await
+}
+
+#[tauri::command]
+pub fn agent_cancel(app: State<'_, App>) {
+    app.agent.cancel();
+}
+
+#[tauri::command]
+pub fn agent_end(app: State<'_, App>) {
+    app.agent.end();
+}
+
+#[tauri::command]
+pub fn agent_answer(app: State<'_, App>, id: String, allow: bool) {
+    app.agent.answer(&id, allow);
+}
+
+#[tauri::command]
+pub fn agent_tools() -> Vec<crate::agent::Definition> {
+    definitions(false)
+}
+
+#[tauri::command]
+pub async fn agent_call(
+    app: State<'_, App>,
+    name: String,
+    args: serde_json::Value,
+) -> Result<Output> {
+    app.agent.call(&name, args).await
 }

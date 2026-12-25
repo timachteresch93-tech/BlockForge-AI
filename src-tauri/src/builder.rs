@@ -140,16 +140,8 @@ impl Builder {
     }
 
     async fn gradle(&self, dir: &Path, cancel: &CancellationToken) -> Result<i32> {
-        let mut command = process::command(self.tools.gradle(), dir);
-        command
-            .args(["build", "--console=plain", "--no-daemon"])
-            .env("JAVA_HOME", self.tools.jdk())
-            .env("GRADLE_USER_HOME", &self.gradle_home)
-            .env(
-                "JAVA_OPTS",
-                "-Duser.language=en -Duser.country=US -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8",
-            )
-            .env_remove("GRADLE_OPTS");
+        let mut command = gradle_command(&self.tools, &self.gradle_home, dir);
+        command.args(["build", "--console=plain", "--no-daemon"]);
         let emit = self.emit.clone();
         process::run_logged(
             &mut command,
@@ -216,14 +208,31 @@ impl Builder {
     }
 }
 
+/// Gradle mit eigenem Java und eigenem Zwischenspeicher.
+pub fn gradle_command(tools: &Toolchain, home: &Path, dir: &Path) -> tokio::process::Command {
+    let mut command = process::command(tools.gradle(), dir);
+    command
+        .env("JAVA_HOME", tools.jdk())
+        .env("GRADLE_USER_HOME", home)
+        .env(
+            "JAVA_OPTS",
+            "-Duser.language=en -Duser.country=US -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8",
+        )
+        .env_remove("GRADLE_OPTS");
+    command
+}
+
+/// Ordner, die beim Ersetzen der Quelldateien bleiben: Zwischenspeicher und Spielstände.
+const KEPT: [&str; 3] = [".gradle", "build", "run"];
+
 /// Ersetzt alte Quelldateien, der Zwischenspeicher von Gradle bleibt.
-fn prepare(dir: &Path, files: &Files) -> Result<()> {
+pub fn prepare(dir: &Path, files: &Files) -> Result<()> {
     std::fs::create_dir_all(dir)?;
     for entry in std::fs::read_dir(dir)? {
         let entry = entry?;
         if !entry.file_type()?.is_dir() {
             remove_file(&entry.path())?;
-        } else if entry.file_name() != ".gradle" && entry.file_name() != "build" {
+        } else if !KEPT.iter().any(|kept| entry.file_name() == *kept) {
             remove_dir(&entry.path())?;
         }
     }

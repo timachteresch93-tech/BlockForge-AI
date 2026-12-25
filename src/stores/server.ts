@@ -3,7 +3,8 @@ import { create } from "zustand";
 import { host, inApp, type LogLine, type ServerState, toHostError } from "@/lib/host";
 import { showBanner } from "./banner";
 import { appendLines, createLineBuffer, type LogEntry } from "./log-lines";
-import { setSetting } from "./settings";
+import { useRun } from "./run";
+import { getSettings, setSetting } from "./settings";
 
 type ServerStore = ServerState & {
   /** Projekt, für das der Server zuletzt gestartet wurde */
@@ -42,6 +43,10 @@ export const handleServerLog = ({ line, kind }: LogLine) => buffer.push(line, ki
 
 export function handleServerState(next: ServerState) {
   const before = useServer.getState().state;
+  const { active } = useRun.getState();
+  // Claude startet den Server selbst, ohne den Knopf in der Oberfläche
+  if (before === "off" && next.state === "work" && active?.kind === "chat")
+    beginServer(active.projectId, getSettings().srvPort, next.text);
   useServer.setState(next);
   if (next.state === "on" && before !== "on") toast.success("Der Testserver läuft");
   if (next.state !== "off") return;

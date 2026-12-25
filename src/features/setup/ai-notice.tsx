@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { CircleAlert, Plug, Power } from "lucide-react";
+import { CircleAlert, Cloud, Plug, Power } from "lucide-react";
 import type { ReactNode } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,23 @@ export function AiNotice() {
           <AlertDescription className="wrap-anywhere">{setupError}</AlertDescription>
         </Alert>
       )}
+      <Notice
+        icon={<Cloud />}
+        title="Oder nimm Claude"
+        actions={
+          <>
+            <Button size="sm" variant="outline" onClick={() => void setEngine("claude-api")}>
+              Mit API-Schlüssel
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => void setEngine("claude-cli")}>
+              Mit Claude Code
+            </Button>
+          </>
+        }
+      >
+        Viel stärker und ohne Grafikkarte. Claude testet deine Mods sogar selbst in Minecraft.
+        Braucht Internet und ein Konto bei Anthropic und kostet Geld.
+      </Notice>
       {external && <ExternalNotice />}
       {!external && stopped && !setupError && (
         <Notice
@@ -48,7 +65,7 @@ function ExternalNotice() {
       icon={<Plug />}
       title={reachable ? "Verbunden mit deinem Ollama" : "Dein Ollama antwortet nicht"}
       actions={
-        <Button size="sm" variant="outline" onClick={() => setEngine("eigen")}>
+        <Button size="sm" variant="outline" onClick={() => void setEngine("eigen")}>
           Eingebaute KI nutzen
         </Button>
       }

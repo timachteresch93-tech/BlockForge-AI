@@ -1,4 +1,5 @@
 //! Windows-Seite von BlockForge AI: Downloads, Builds, Testserver, lokale KI und Speicher.
+mod agent;
 mod app;
 mod archive;
 mod builder;
@@ -11,6 +12,7 @@ mod ollama;
 mod paths;
 mod pc;
 mod process;
+mod secrets;
 mod server;
 mod server_config;
 mod server_software;
@@ -73,6 +75,21 @@ pub fn run() {
             commands::ai_unload_model,
             commands::ai_chat,
             commands::ai_cancel_request,
+            commands::claude_has_key,
+            commands::claude_save_key,
+            commands::claude_delete_key,
+            commands::claude_messages,
+            commands::claude_cli_status,
+            commands::claude_cli_install,
+            commands::claude_cli_login,
+            commands::claude_cli_chat,
+            commands::agent_begin,
+            commands::agent_files,
+            commands::agent_cancel,
+            commands::agent_end,
+            commands::agent_answer,
+            commands::agent_tools,
+            commands::agent_call,
         ])
         .build(tauri::generate_context!())
         .expect("BlockForge AI konnte nicht gestartet werden")

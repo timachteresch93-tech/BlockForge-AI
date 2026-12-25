@@ -1,44 +1,20 @@
 import { Link } from "@tanstack/react-router";
-import { ChevronRight, Sparkles } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import { useId } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
+import { usesClaude } from "@/domain/claude";
 import { modelName } from "@/domain/models";
-import type { Settings } from "@/domain/settings";
 import { inApp } from "@/lib/host";
-import { activateModel, connectAi, describeAi, disableAi, useAi } from "@/stores/ai";
+import { activateModel, describeAi, useAi } from "@/stores/ai";
 import { askRemoveAi } from "@/stores/flows/data";
 import { setSetting, useSettings } from "@/stores/settings";
-import { AiSource } from "./ai-source";
+import { AddressRow, SourceRow } from "./ai-source";
+import { ClaudeSection } from "./claude-section";
 import { NumberRow } from "./input-rows";
 import { Row, Section, SelectControl, SelectRow, SwitchRow } from "./rows";
 import { useDraft } from "./use-draft";
-
-const MODES: { value: Settings["aiMode"]; label: string }[] = [
-  { value: "ollama", label: "Lokale KI (empfohlen)" },
-  { value: "demo", label: "Aus, nur Vorlagen" },
-];
-
-function ModeRow() {
-  const id = useId();
-  const mode = useSettings((s) => s.aiMode);
-  const change = (value: string) => {
-    if (value === "demo") return disableAi();
-    setSetting("aiMode", "ollama");
-    // Ohne KI gestartet: Dann läuft das KI-Programm noch nicht
-    void connectAi();
-  };
-  return (
-    <Row
-      label="KI benutzen"
-      description="Ohne KI kannst du nur feste Vorlagen einbauen."
-      htmlFor={id}
-    >
-      <SelectControl id={id} value={mode} options={MODES} onChange={change} className="min-w-56" />
-    </Row>
-  );
-}
 
 function ModelRow() {
   const id = useId();
@@ -107,11 +83,11 @@ function RemoveRow() {
   const installed = useAi((s) => s.engine.installed);
   return (
     <Row
-      label="KI entfernen"
+      label="Lokale KI entfernen"
       description={
         installed
           ? "Löscht das KI-Programm und alle Modelle von deinem PC."
-          : "Die eingebaute KI ist nicht installiert."
+          : "Sie ist nicht installiert."
       }
     >
       <Button variant="destructive" disabled={!installed} onClick={() => void askRemoveAi()}>
@@ -121,40 +97,54 @@ function RemoveRow() {
   );
 }
 
+/** Diese Einstellungen gelten nur für Modelle, die auf dem PC laufen. */
+function LocalRows() {
+  return (
+    <>
+      <SelectRow
+        setting="profile"
+        label="Gedächtnis der KI"
+        description="Mehr hilft bei großen Projekten, braucht aber mehr Grafikspeicher."
+        options={[
+          { value: "sparsam", label: "Sparsam" },
+          { value: "ausgewogen", label: "Ausgewogen" },
+          { value: "stark", label: "Stark" },
+        ]}
+      />
+      <SelectRow
+        setting="temp"
+        label="Kreativität"
+        description="Niedrig ist für Code meist besser."
+        options={[
+          { value: 0.1, label: "Sehr niedrig" },
+          { value: 0.2, label: "Niedrig" },
+          { value: 0.5, label: "Mittel" },
+          { value: 0.8, label: "Hoch" },
+        ]}
+      />
+      <SwitchRow
+        setting="selfReview"
+        label="Code selbst prüfen"
+        description="Die KI kontrolliert ihre Arbeit in einem zweiten Durchgang."
+      />
+    </>
+  );
+}
+
 export function AiTab() {
+  const engine = useSettings((s) => s.engine);
+  const claude = useSettings(usesClaude);
+  const demo = useSettings((s) => s.aiMode === "demo");
   return (
     <>
       <Section title="Auswahl">
-        <ModeRow />
-        <ModelRow />
+        <SourceRow />
+        {!claude && !demo && <ModelRow />}
+        {engine === "extern" && !demo && <AddressRow />}
       </Section>
+      {claude && <ClaudeSection />}
       <Section title="Arbeitsweise">
-        <SelectRow
-          setting="profile"
-          label="Gedächtnis der KI"
-          description="Mehr hilft bei großen Projekten, braucht aber mehr Grafikspeicher."
-          options={[
-            { value: "sparsam", label: "Sparsam" },
-            { value: "ausgewogen", label: "Ausgewogen" },
-            { value: "stark", label: "Stark" },
-          ]}
-        />
-        <SelectRow
-          setting="temp"
-          label="Kreativität"
-          description="Niedrig ist für Code meist besser."
-          options={[
-            { value: 0.1, label: "Sehr niedrig" },
-            { value: 0.2, label: "Niedrig" },
-            { value: 0.5, label: "Mittel" },
-            { value: 0.8, label: "Hoch" },
-          ]}
-        />
-        <SwitchRow
-          setting="selfReview"
-          label="Code selbst prüfen"
-          description="Die KI kontrolliert ihre Arbeit in einem zweiten Durchgang."
-        />
+        {!claude && <LocalRows />}
         <NumberRow
           setting="maxFix"
           label="Korrekturversuche"
@@ -167,14 +157,6 @@ export function AiTab() {
           <RemoveRow />
         </Section>
       )}
-      <AiSource
-        trigger={
-          <Button variant="ghost" className="group/advanced w-fit text-muted-foreground">
-            <ChevronRight className="transition-transform group-data-[state=open]/advanced:rotate-90" />
-            Für Fortgeschrittene
-          </Button>
-        }
-      />
     </>
   );
 }

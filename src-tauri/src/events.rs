@@ -75,12 +75,22 @@ pub struct AiEngineState {
     pub installed: bool,
 }
 
+/// Rückfrage, ob Claude ein Werkzeug benutzen darf.
+#[derive(Debug, Clone, Serialize)]
+pub struct AgentAsk {
+    pub id: String,
+    pub tool: String,
+    pub detail: String,
+}
+
 #[derive(Debug, Clone)]
 pub enum Event {
     BuildLog(LogLine),
     ServerLog(LogLine),
     ServerState(ServerState),
     AiState(AiEngineState),
+    MinecraftLog(LogLine),
+    AgentAsk(AgentAsk),
 }
 
 pub type Emit = Arc<dyn Fn(Event) + Send + Sync>;

@@ -58,6 +58,43 @@ export type AiChatRequest = {
   numPredict?: number;
 };
 
+export type CliStatus = {
+  installed: boolean;
+  version: string;
+  outdated: boolean;
+  loggedIn: boolean;
+  /** Art der Anmeldung laut Claude Code, zum Beispiel „claude.ai“ oder „api_key“ */
+  auth: string;
+};
+/** Eine Zeile von Claude Code im Format „stream-json“ */
+export type CliEvent = { type: string } & Record<string, unknown>;
+export type CliRequest = {
+  /** Inhaltsblöcke im Format der Messages-Schnittstelle */
+  content: unknown[];
+  system: string;
+  model: string;
+  session: string | null;
+};
+export type ClaudePart =
+  | { type: "head"; status: number; contentType: string; retryAfter: string | null }
+  | { type: "data"; text: string }
+  | { type: "end" };
+/** files: eigenes Gradle-Projekt für den Client, null: das Projekt selbst starten */
+export type ClientPlan = { ver: string; files: Record<string, string> | null };
+export type AgentRequest = {
+  id: string;
+  files: Record<string, string>;
+  dist: boolean;
+  fullAccess: boolean;
+  server: ServerRequest | null;
+  serverError: string;
+  client: ClientPlan;
+};
+export type AgentTool = { name: string; description: string; inputSchema: object };
+/** image: PNG als base64 */
+export type AgentOutput = { text: string; image?: string };
+export type AgentAsk = { id: string; tool: string; detail: string };
+
 export type HostError = { cancelled: boolean; message: string };
 
 export const inApp = isTauri();
@@ -139,4 +176,33 @@ export const host = {
     invoke<void>("ai_chat", { request, onDelta: channel(onDelta) }),
   /** Bricht `chat` oder `pullModel` mit dieser requestId ab. */
   cancelAiRequest: (requestId: string) => invoke<void>("ai_cancel_request", { requestId }),
+
+  hasClaudeKey: () => invoke<boolean>("claude_has_key"),
+  /** Prüft den Schlüssel bei Anthropic und legt ihn in der Windows-Anmeldeinformationsverwaltung ab. */
+  saveClaudeKey: (key: string) => invoke<void>("claude_save_key", { key }),
+  deleteClaudeKey: () => invoke<void>("claude_delete_key"),
+  /** Anfrage an die Claude API. Rust ergänzt den Schlüssel. Abbruch mit `cancelAiRequest`. */
+  claudeMessages: (
+    requestId: string,
+    body: string,
+    beta: string | null,
+    onPart: (part: ClaudePart) => void,
+  ) => invoke<void>("claude_messages", { requestId, body, beta, onPart: channel(onPart) }),
+  claudeCliStatus: () => invoke<CliStatus>("claude_cli_status"),
+  /** Installation und Anmeldung laufen in einem eigenen sichtbaren Fenster. */
+  installClaudeCli: () => invoke<void>("claude_cli_install"),
+  loginClaudeCli: () => invoke<void>("claude_cli_login"),
+  claudeCliChat: (request: CliRequest, onEvent: (event: CliEvent) => void) =>
+    invoke<void>("claude_cli_chat", { request, onEvent: channel(onEvent) }),
+
+  /** Legt das Projekt als Ordner an und schaltet die Werkzeuge frei, bis `agentEnd` kommt. */
+  agentBegin: (request: AgentRequest) => invoke<{ dir: string }>("agent_begin", { request }),
+  agentFiles: () => invoke<Record<string, string>>("agent_files"),
+  agentCancel: () => invoke<void>("agent_cancel"),
+  agentEnd: () => invoke<void>("agent_end"),
+  agentTools: () => invoke<AgentTool[]>("agent_tools"),
+  agentCall: (name: string, args: unknown) => invoke<AgentOutput>("agent_call", { name, args }),
+  agentAnswer: (id: string, allow: boolean) => invoke<void>("agent_answer", { id, allow }),
+  onAgentAsk: (handler: (ask: AgentAsk) => void) => on("agent-ask", handler),
+  onMinecraftLog: (handler: (line: LogLine) => void) => on("minecraft-log", handler),
 };

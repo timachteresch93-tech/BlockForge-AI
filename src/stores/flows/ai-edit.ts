@@ -7,20 +7,16 @@ import {
   streamState,
 } from "@/domain/ai-protocol";
 import { checkProject, isError } from "@/domain/check";
+import { usesClaude } from "@/domain/claude";
 import { modelName } from "@/domain/models";
 import { type Attachment, changedFiles, type Files, findPath, sameFiles } from "@/domain/project";
 import { streamChat } from "../ai";
 import { showBanner } from "../banner";
-import {
-  addMessage,
-  addSnapshot,
-  getProject,
-  selectFile,
-  useProjects,
-  writeFiles,
-} from "../projects";
+import { addMessage, addSnapshot, getProject, useProjects, writeFiles } from "../projects";
 import type { Run } from "../run";
 import { getSettings } from "../settings";
+import { runAgent } from "./agent";
+import { showChangedFile } from "./show-changed-file";
 
 const STREAM_INTERVAL = 150;
 /** Von einer langen Antwort ist beim Schreiben nur das Ende zu sehen, sonst stockt die Oberfläche. */
@@ -56,17 +52,6 @@ function mergeFiles(files: Files, changes: Files): Files {
 export const projectErrors = (run: Run) =>
   checkProject(run.project(), getSettings()).filter(isError);
 
-/** Zeigt die passende Datei, aber nur wenn das Projekt noch geöffnet ist. */
-export function showChangedFile(projectId: string, before: Files, after: Files) {
-  if (useProjects.getState().currentId !== projectId) return;
-  const changed = changedFiles(before, after);
-  const best =
-    changed.find((path) => path.endsWith(".java") && before[path] === undefined) ??
-    changed.find((path) => path.endsWith(".java")) ??
-    changed[0];
-  if (best) selectFile(best);
-}
-
 /**
  * Lässt die KI eine Aufgabe umsetzen, ihren Code prüfen und Strukturfehler beheben.
  * Die letzte Chat-Nachricht muss die Aufgabe selbst sein. Liefert true, wenn sich Dateien ändern.
@@ -76,6 +61,7 @@ export async function runAiEdit(
   task: string,
   attachments: Attachment[],
 ): Promise<boolean> {
+  if (usesClaude(getSettings())) return runAgent(run, task, attachments);
   const { selfReview, maxFix, autoSnap, profile, instructions, model } = getSettings();
   const src = `KI-generiert • ${modelName(model)}`;
   const start = run.project();

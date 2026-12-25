@@ -3,19 +3,19 @@ import { formatSize } from "@/domain/format";
 import { isCompileError } from "@/domain/log-analysis";
 import type { Project } from "@/domain/project";
 import { type Output, SOFTWARE } from "@/domain/software";
-import { buildScripts, classOf, createFiles } from "@/domain/templates";
+import { classOf } from "@/domain/templates";
 import { makeZip } from "@/domain/zip";
 import { type BuildResult, host, inApp, toHostError } from "@/lib/host";
-import { abortError, cancellable, isAbort, sleep } from "../abort";
-import { isAiReady, refreshHostInfo, useAi } from "../ai";
+import { cancellable, isAbort, sleep } from "../abort";
+import { isAiReady, refreshHostInfo } from "../ai";
 import { hideBanner, showBanner } from "../banner";
 import { setDebugLog } from "../debug";
-import { confirm } from "../dialogs";
-import { addMessage, addSnapshot, trustScripts, useProjects, writeFiles } from "../projects";
+import { addMessage, addSnapshot, useProjects, writeFiles } from "../projects";
 import { type Run, startRun, useRun } from "../run";
 import { saveFile } from "../save-file";
 import { getSettings } from "../settings";
 import { runAiEdit } from "./ai-edit";
+import { askPermissions } from "./permissions";
 
 const DIRECTLY_USABLE: Output[] = ["ZIP", "LUA"];
 /** Kann die Windows-App dieses Projekt selbst kompilieren? */
@@ -119,38 +119,6 @@ function packSources(run: Run): boolean {
   return true;
 }
 
-/** Holt die nötigen Zustimmungen. Ohne sie endet der Vorgang als „Gestoppt“. */
-async function askPermissions(run: Run) {
-  const tools =
-    useAi.getState().info?.toolsReady ||
-    (await confirm(
-      {
-        title: "Bauwerkzeuge laden?",
-        body: "Zum Bauen lädt BlockForge einmalig Java 25 (Adoptium) und Gradle, zusammen rund 270 MB. Das geht automatisch. Danach lädt Gradle die Bibliotheken deiner Projekte. Mods brauchen zusätzlich Minecraft-Dateien und mehr Platz.",
-        confirmLabel: "Laden und bauen",
-      },
-      run.signal,
-    ));
-  if (!tools) throw abortError();
-
-  // Build-Skripte sind Programme. Veränderte oder fremde Skripte nur nach Zustimmung ausführen.
-  const { name, sw, ver, files, trusted } = run.project();
-  const scripts = buildScripts(files);
-  if (scripts === trusted || scripts === buildScripts(createFiles(name, sw, ver, getSettings())))
-    return;
-  const allowed = await confirm(
-    {
-      title: "Build-Skript ausführen?",
-      body: "Die Build-Dateien stammen nicht unverändert aus einer BlockForge-Vorlage. Sie können beliebige Programme auf deinem PC starten. Fahre nur fort, wenn du ihnen vertraust.",
-      confirmLabel: "Vertrauen und bauen",
-      danger: true,
-    },
-    run.signal,
-  );
-  if (!allowed) throw abortError();
-  trustScripts(run.projectId, scripts);
-}
-
 type Attempt = { ok: true; result: BuildResult } | { ok: false; error: string; log: string };
 
 async function buildOnce(run: Run): Promise<Attempt> {
@@ -159,8 +127,8 @@ async function buildOnce(run: Run): Promise<Attempt> {
       "Zum Bauen braucht das Projekt eine build.gradle. Reine Maven-Projekte (pom.xml) werden noch nicht unterstützt.";
     return { ok: false, error, log: error };
   }
-  await askPermissions(run);
   const { id, sw, files } = run.project();
+  await askPermissions(run, files);
   const errors: string[] = [];
   const stopListening = host.onBuildLog(({ line, kind }) => {
     const bad = kind === "err" || /(?:error|fehler):|FAILED|^e: /i.test(line);

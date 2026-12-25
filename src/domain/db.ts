@@ -110,7 +110,10 @@ export function normalizeDb(input: unknown, { keepTrust = false } = {}): Db {
     return [project];
   });
   const current = projects.find((p) => p.id === data.current) ?? projects[0];
-  return { settings: normalizeSettings(data.settings), projects, current: current?.id ?? null };
+  const settings = normalizeSettings(data.settings);
+  // Eine fremde Sicherung darf Claude keine Rechte geben
+  if (!keepTrust) Object.assign(settings, { agentAccess: "ask", claudeConsent: false });
+  return { settings, projects, current: current?.id ?? null };
 }
 
 /** Liest eine Sicherungsdatei. Wirft einen verständlichen Fehler. */

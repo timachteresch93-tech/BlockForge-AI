@@ -7,7 +7,8 @@ import { addFeature, FEATURE_IDS, FEATURES } from "@/domain/templates";
 import { addMessage, addSnapshot, writeFiles } from "../projects";
 import type { Run } from "../run";
 import { getSettings } from "../settings";
-import { projectErrors, showChangedFile } from "./ai-edit";
+import { projectErrors } from "./ai-edit";
+import { showChangedFile } from "./show-changed-file";
 
 const SRC = "Feste Vorlage, keine KI";
 const bullets = (title: string, lines: string[]) =>
@@ -66,17 +67,15 @@ export async function runTemplateEdit(
   if (SOFTWARE[project.sw].family !== "bukkit")
     return explain(
       run,
-      `Für ${project.sw} liegt ein startfähiges Grundgerüst im Projekt. Fertige Funktions-Vorlagen gibt es ohne KI nur für Bukkit-Plugins wie Paper oder Spigot. Richte links unter „KI“ die lokale KI ein, dann schreibt sie auch hier eigene Funktionen.`,
+      `Für ${project.sw} liegt ein startfähiges Grundgerüst im Projekt. Fertige Funktions-Vorlagen gibt es ohne KI nur für Bukkit-Plugins wie Paper oder Spigot. Richte links unter „KI“ eine KI ein, dann schreibt sie auch hier eigene Funktionen.`,
     );
   const { features, commands } = findWishes(text);
   if (!features.length && !commands.length) {
     const known = FEATURE_IDS.map((id) => FEATURES[id].label).join(", ");
-    const hint = attachments.length
-      ? "\n\nBilder und Dateien kann nur die lokale KI auswerten."
-      : "";
+    const hint = attachments.length ? "\n\nBilder und Dateien kann nur eine KI auswerten." : "";
     return explain(
       run,
-      `Dafür habe ich keine Vorlage. Ohne KI kann ich einbauen: ${known}. Außerdem lege ich ein Grundgerüst an, wenn du einen Befehl wie \`/meinbefehl\` nennst.\n\nFür freie Wünsche richtest du links unter „KI“ die lokale KI ein.${hint}`,
+      `Dafür habe ich keine Vorlage. Ohne KI kann ich einbauen: ${known}. Außerdem lege ich ein Grundgerüst an, wenn du einen Befehl wie \`/meinbefehl\` nennst.\n\nFür freie Wünsche richtest du links unter „KI“ eine KI ein.${hint}`,
     );
   }
 

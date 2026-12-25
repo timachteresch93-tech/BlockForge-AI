@@ -10,6 +10,7 @@ import {
   ItemTitle,
 } from "@/components/ui/item";
 import { Spinner } from "@/components/ui/spinner";
+import { usesClaude } from "@/domain/claude";
 import { inApp } from "@/lib/host";
 import { describeAi, useAi, useAiReady } from "@/stores/ai";
 import { useSettings } from "@/stores/settings";
@@ -40,7 +41,9 @@ export function AiSetupCard() {
         <ItemDescription>
           {busy
             ? "Du kannst dich inzwischen umsehen."
-            : "Ein Klick genügt. Ohne KI gibt es nur feste Vorlagen."}
+            : usesClaude(settings)
+              ? ai.message
+              : "Ein Klick genügt. Ohne KI gibt es nur feste Vorlagen."}
         </ItemDescription>
       </ItemContent>
       <ItemActions>

@@ -15,6 +15,7 @@ Stack: Tauri 2 + Rust, React 19, TypeScript, Vite, Tailwind 4, shadcn/ui (Radix)
 | `src/routes` | Dünne TanStack-Routen, sie binden nur Features ein |
 | `src/components/ui` | shadcn-Komponenten |
 | `src-tauri/src` | Downloads, Gradle, Testserver, KI-Prozess, Speicher |
+| `src-tauri/src/agent` | Claude: Werkzeuge (PC, Build, Server, Minecraft), MCP-Server für Claude Code, Weiterleitung für das AI SDK |
 
 ## Regeln
 

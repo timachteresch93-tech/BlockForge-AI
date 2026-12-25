@@ -80,7 +80,7 @@ export function PrivacyTab() {
         </Row>
         <Row
           label="Verbindungen"
-          description="BlockForge lädt KI, Bauwerkzeuge und Testserver erst herunter, wenn du sie brauchst. Nach App-Updates sucht es bei GitHub. Der laufende Testserver kann Mojang und Statistikdienste der Server-Software kontaktieren. Projekte und Chats sendet die App nicht."
+          description="BlockForge lädt KI, Bauwerkzeuge und Testserver erst herunter, wenn du sie brauchst. Nach App-Updates sucht es bei GitHub. Der laufende Testserver kann Mojang und Statistikdienste der Server-Software kontaktieren. Projekte und Chats bleiben auf deinem PC, außer du wählst Claude als KI. Dann gehen sie zum Bearbeiten an Anthropic."
         >
           <RowValue>Nur bei Bedarf</RowValue>
         </Row>
@@ -121,7 +121,7 @@ export function PrivacyTab() {
         </Row>
         <Row
           label="Alles löschen"
-          description="Projekte, Chats, Einstellungen und Testserver. Die geladene KI bleibt."
+          description="Projekte, Chats, Einstellungen, Testserver und der API-Schlüssel. Die geladene KI bleibt."
         >
           <Button variant="destructive" onClick={() => void wipe()}>
             Alles löschen

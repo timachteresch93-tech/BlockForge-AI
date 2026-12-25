@@ -1,3 +1,4 @@
+import { CLAUDE_IDS, DEFAULT_CLAUDE_MODEL } from "./claude-models";
 import { DEFAULT_MODEL } from "./models";
 import { isSoftware, pickVersion, type SoftwareId } from "./software";
 import { JAVA_WORDS } from "./templates/names";
@@ -30,8 +31,15 @@ export type Settings = {
   highlight: boolean;
   /** demo: ohne KI, nur feste Vorlagen */
   aiMode: "ollama" | "demo";
-  /** eigen: eingebaute KI, extern: selbst betriebenes Ollama */
-  engine: "eigen" | "extern";
+  /** eigen: eingebaute KI, extern: selbst betriebenes Ollama, claude-api: AI SDK mit API-Schlüssel, claude-cli: installiertes Claude Code */
+  engine: "eigen" | "extern" | "claude-api" | "claude-cli";
+  claudeModel: string;
+  /** ask: vor Befehlen und Zugriffen außerhalb des Projekts fragen, full: nie fragen */
+  agentAccess: "ask" | "full";
+  /** Höchstens so viele Dollar je Aufgabe, nur mit API-Schlüssel */
+  claudeBudget: number;
+  /** Der Nutzer weiß, dass Daten an Anthropic gehen, und ist volljährig */
+  claudeConsent: boolean;
   url: string;
   model: string;
   /** Modell, dessen Einrichtung angefangen, aber nicht fertig ist. Sonst leer. */
@@ -80,6 +88,10 @@ export const DEFAULT_SETTINGS: Settings = {
   highlight: true,
   aiMode: "ollama",
   engine: "eigen",
+  claudeModel: DEFAULT_CLAUDE_MODEL,
+  agentAccess: "ask",
+  claudeBudget: 2,
+  claudeConsent: false,
   url: "http://127.0.0.1:11434",
   model: DEFAULT_MODEL,
   setupModel: "",
@@ -117,6 +129,7 @@ export const NUMBER_RANGES = {
   tab: [2, 8],
   temp: [0, 1],
   maxFix: [0, 5],
+  claudeBudget: [1, 50],
   maxSnap: [5, 50],
   srvPort: [1024, 65535],
   srvRam: [1, 32],
@@ -128,7 +141,9 @@ const CHOICES: Partial<Record<keyof Settings, readonly string[]>> = {
   theme: ["dark", "light", "system"],
   accent: ["smaragd", "blau", "lila", "orange"],
   aiMode: ["ollama", "demo"],
-  engine: ["eigen", "extern"],
+  engine: ["eigen", "extern", "claude-api", "claude-cli"],
+  claudeModel: CLAUDE_IDS,
+  agentAccess: ["ask", "full"],
   profile: ["sparsam", "ausgewogen", "stark"],
 };
 export const isPackageName = (value: string) =>

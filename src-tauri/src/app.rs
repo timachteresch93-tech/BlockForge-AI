@@ -8,6 +8,7 @@ use tauri::{AppHandle, Emitter, Manager, Resource};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tokio::sync::Notify;
 
+use crate::agent::{Agent, Logs};
 use crate::builder::Builder;
 use crate::engine::Engine;
 use crate::events::{Emit, Event};
@@ -21,8 +22,9 @@ use crate::toolchain::Toolchain;
 pub struct App {
     pub paths: Paths,
     pub tools: Arc<Toolchain>,
-    pub builder: Builder,
+    pub builder: Arc<Builder>,
     pub server: Arc<Server>,
+    pub agent: Arc<Agent>,
     pub engine: Engine,
     pub requests: Requests,
     /// Laufende Modell-Downloads
@@ -39,12 +41,24 @@ pub struct App {
 impl App {
     pub fn new(handle: &AppHandle) -> Self {
         let closing = Arc::new(AtomicBool::new(false));
-        let emit = emitter(handle.clone(), closing.clone());
+        let logs = Arc::new(Logs::default());
+        let emit = emitter(handle.clone(), closing.clone(), logs.clone());
         let paths = Paths::from_system();
         let tools = Arc::new(Toolchain::new(paths.root.join("tools")));
+        let builder = Arc::new(Builder::new(&paths, tools.clone(), emit.clone()));
+        let server = Arc::new(Server::new(&paths.root, tools.clone(), emit.clone()));
+        let agent = Agent::new(
+            &paths,
+            tools.clone(),
+            builder.clone(),
+            server.clone(),
+            logs,
+            emit.clone(),
+        );
         Self {
-            builder: Builder::new(&paths, tools.clone(), emit.clone()),
-            server: Arc::new(Server::new(&paths.root, tools.clone(), emit.clone())),
+            agent: Arc::new(agent),
+            builder,
+            server,
             engine: Engine::new(&paths.root, emit),
             requests: Requests::default(),
             pulls: Mutex::default(),
@@ -68,6 +82,8 @@ impl App {
             "Es wird gerade gebaut."
         } else if self.server.running() {
             "Der Testserver läuft noch und wird gestoppt."
+        } else if self.agent.minecraft_running() {
+            "Minecraft läuft noch und wird beendet."
         } else if self.engine.busy() || *lock(&self.pulls) > 0 {
             "Der KI-Download läuft noch. Er wird beim nächsten Mal fortgesetzt."
         } else {
@@ -80,7 +96,9 @@ impl App {
     async fn shutdown(&self) {
         self.closing.store(true, Ordering::Relaxed);
         self.requests.cancel_all();
+        self.agent.cancel();
         let _ = tokio::join!(
+            self.agent.stop_minecraft(Duration::from_secs(5)),
             self.builder.cancel_and_wait(Duration::from_secs(5)),
             self.server.stop_within(Duration::from_secs(12)),
             tokio::time::timeout(Duration::from_secs(5), self.engine.stop()),
@@ -88,11 +106,12 @@ impl App {
     }
 }
 
-fn emitter(handle: AppHandle, closing: Arc<AtomicBool>) -> Emit {
+fn emitter(handle: AppHandle, closing: Arc<AtomicBool>, logs: Arc<Logs>) -> Emit {
     fn send(handle: &AppHandle, name: &str, payload: &(impl Serialize + Clone)) {
         let _ = handle.emit(name, payload);
     }
     Arc::new(move |event| {
+        logs.record(&event);
         // Beim Beenden wartet der Hauptthread, dann darf nichts mehr an die Oberfläche gehen.
         if closing.load(Ordering::Relaxed) {
             return;
@@ -102,6 +121,8 @@ fn emitter(handle: AppHandle, closing: Arc<AtomicBool>) -> Emit {
             Event::ServerLog(line) => send(&handle, "server-log", &line),
             Event::ServerState(state) => send(&handle, "server-state", &state),
             Event::AiState(state) => send(&handle, "ai-state", &state),
+            Event::MinecraftLog(line) => send(&handle, "minecraft-log", &line),
+            Event::AgentAsk(ask) => send(&handle, "agent-ask", &ask),
         }
     })
 }

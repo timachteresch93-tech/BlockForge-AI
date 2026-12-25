@@ -6,6 +6,7 @@ import github from "thesvg/github";
 import logo from "@/assets/logo.png";
 import { SvgIcon } from "@/components/svg-icon";
 import { Button } from "@/components/ui/button";
+import { isClaudeEngine } from "@/domain/claude";
 import { formatGb, formatSize, GIB } from "@/domain/format";
 import { DATA_DATE, MC, SOFTWARE_IDS } from "@/domain/software";
 import { copyText } from "@/lib/copy-text";
@@ -24,13 +25,13 @@ const openLink = (url: string) =>
 
 /** Technische Angaben für Fehlermeldungen, ohne Projektinhalte und persönliche Daten. */
 function diagnosis(version: string): string {
-  const { aiMode, model, engine } = getSettings();
+  const { aiMode, model, claudeModel, engine } = getSettings();
   const { info, reachable } = useAi.getState();
   const pc = info?.pc;
   return [
     `BlockForge AI ${version}`,
     `Versionsdaten: ${DATA_DATE}`,
-    `KI: ${aiMode}, ${engine}, Modell ${model}, ${reachable ? "erreichbar" : "nicht erreichbar"}`,
+    `KI: ${aiMode}, ${engine}, Modell ${isClaudeEngine(engine) ? claudeModel : model}, ${reachable ? "erreichbar" : "nicht erreichbar"}`,
     `Grafik: ${pc ? `${pc.gpu || "unbekannt"}, ${formatGb(pc.vram / GIB)}` : "unbekannt"}`,
     `Arbeitsspeicher: ${pc ? formatGb(pc.ram / GIB) : "unbekannt"}`,
     `Freier Speicherplatz: ${pc ? formatGb(pc.free / GIB) : "unbekannt"}`,

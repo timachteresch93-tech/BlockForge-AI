@@ -18,7 +18,9 @@ export const guideSteps = (serverAddress: string): GuideStep[] => [
     title: "KI auswählen und herunterladen",
     text: `Öffne „KI einrichten“ und klicke auf **Herunterladen und loslegen**. Empfohlen ist die KI, die am besten zu deiner Grafikkarte passt.
 
-Je nach Internet dauert das einige Minuten bis über eine Stunde. Danach schaltet sie sich von selbst ein, auch bei jedem neuen Start.`,
+Je nach Internet dauert das einige Minuten bis über eine Stunde. Danach schaltet sie sich von selbst ein, auch bei jedem neuen Start.
+
+**Oder mit Claude:** Das ist viel stärker und braucht keine gute Grafikkarte, kostet aber Geld. Du brauchst einen API-Schlüssel oder das Programm Claude Code. Beides richtest du auf derselben Seite ein.`,
     action: { label: "KI einrichten", to: "/setup" },
   },
   {
@@ -97,7 +99,12 @@ export const FAQ: { question: string; answer: string }[] = [
   {
     question: "Die KI macht Fehler",
     answer:
-      "Das ist normal, sie läuft klein auf deinem PC. Teile Wünsche in kleinere Schritte auf und teste nach jedem Schritt.",
+      "Das ist bei einer kleinen KI auf deinem PC normal. Teile Wünsche in kleinere Schritte auf und teste nach jedem Schritt. Claude macht deutlich weniger Fehler.",
+  },
+  {
+    question: "Was darf Claude auf meinem PC?",
+    answer:
+      "Claude kann dein Projekt ändern und bauen, den Testserver starten und Minecraft mit Maus und Tastatur bedienen. Bei Befehlen und Dateien außerhalb des Projekts fragt BlockForge dich vorher. Unter **Einstellungen › KI** kannst du die Nachfragen abschalten. Mit **Stoppen** hältst du Claude jederzeit an.",
   },
   {
     question: "Ich komme nicht auf den Testserver",
@@ -107,7 +114,7 @@ export const FAQ: { question: string; answer: string }[] = [
   {
     question: "Kostet das etwas? Wo liegen meine Daten?",
     answer:
-      "Die KI läuft auf deinem PC und kostet nur Strom. Projekte und Chats bleiben bei dir, im Ordner `%LOCALAPPDATA%\\BlockForgeAI`. Internet braucht die App nur zum Herunterladen und für Updates.",
+      "Die lokale KI läuft auf deinem PC und kostet nur Strom. Claude rechnet Anthropic direkt mit dir ab, dafür gehen Chat und Projekt dorthin. Gespeichert wird alles bei dir, im Ordner `%LOCALAPPDATA%\\BlockForgeAI`. Sonst braucht die App Internet nur zum Herunterladen und für Updates.",
   },
   {
     question: "Wie lösche ich alles wieder?",

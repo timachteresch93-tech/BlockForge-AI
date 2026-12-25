@@ -1,9 +1,16 @@
 import { mock } from "bun:test";
 import type {
+  AgentOutput,
+  AgentRequest,
+  AgentTool,
   AiChatRequest,
   AiEngineState,
   BuildRequest,
   BuildResult,
+  ClaudePart,
+  CliEvent,
+  CliRequest,
+  CliStatus,
   HostInfo,
   LogLine,
   ServerRequest,
@@ -55,6 +62,31 @@ const defaults = {
   unloadModel: async () => {},
   chat: async (_request: AiChatRequest, _onDelta: (text: string) => void): Promise<void> => {},
   cancelAiRequest: async (_id: string): Promise<void> => {},
+  hasClaudeKey: async () => true,
+  claudeMessages: async (
+    _id: string,
+    _body: string,
+    _beta: string | null,
+    _onPart: (part: ClaudePart) => void,
+  ): Promise<void> => {},
+  claudeCliStatus: async (): Promise<CliStatus> => ({
+    installed: true,
+    version: "2.1.358",
+    outdated: false,
+    loggedIn: true,
+    auth: "claude.ai",
+  }),
+  claudeCliChat: async (
+    _request: CliRequest,
+    _onEvent: (event: CliEvent) => void,
+  ): Promise<void> => {},
+  agentBegin: async (_request: AgentRequest) => ({ dir: "C:/x" }),
+  agentFiles: async (): Promise<Record<string, string>> => ({}),
+  agentCancel: async () => {},
+  agentEnd: async () => {},
+  agentTools: async (): Promise<AgentTool[]> => [],
+  agentCall: async (_name: string, _args: unknown): Promise<AgentOutput> => ({ text: "ok" }),
+  agentAnswer: async (_id: string, _allow: boolean): Promise<void> => {},
 };
 
 export const fake = { ...defaults };
@@ -90,5 +122,7 @@ mock.module("@/lib/host", () => ({
     onServerState: () => () => {},
     onServerLog: () => () => {},
     onAiState: () => () => {},
+    onAgentAsk: () => () => {},
+    onMinecraftLog: () => () => {},
   },
 }));
