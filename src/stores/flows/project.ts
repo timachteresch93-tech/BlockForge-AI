@@ -133,10 +133,12 @@ export async function askDeleteProject(id: string): Promise<boolean> {
 
 // ---------------------------------------------------------------------- Dateien
 
-export async function askNewFile(projectId: string): Promise<void> {
+/** `folder` füllt den Pfad vor, zum Beispiel aus dem Dateibaum. */
+export async function askNewFile(projectId: string, folder = ""): Promise<void> {
   if (!canEdit(projectId)) return;
   const path = await prompt({
     title: "Neue Datei",
+    value: folder && `${folder}/`,
     hint: "Zum Beispiel src/main/resources/messages.yml",
   });
   if (path !== null && canEdit(projectId)) report(setFile(projectId, path, ""));

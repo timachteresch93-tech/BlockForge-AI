@@ -10,7 +10,7 @@ import {
   InputGroupTextarea,
 } from "@/components/ui/input-group";
 import { parseIdea } from "@/domain/home-intent";
-import { hasVoice, useVoice } from "@/features/workspace/chat/use-voice";
+import { hasVoice, useVoice } from "@/features/voice/use-voice";
 import { cn } from "@/lib/utils";
 import { clearDraft, setDraftText, useDraft } from "@/stores/composer";
 import { startFromIdea } from "@/stores/flows/project";
